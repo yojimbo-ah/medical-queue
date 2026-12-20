@@ -1,0 +1,58 @@
+import { useState } from 'react'
+
+import { useAuth } from '../context/AuthContext.jsx'
+import { ErrorMessage } from './Feedback.jsx'
+
+export default function LoginForm() {
+  const { login } = useAuth()
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setError('')
+    setIsSubmitting(true)
+    try {
+      await login(username.trim(), password)
+    } catch (requestError) {
+      setError(requestError.message || 'Connexion impossible. Réessayez.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <form className="space-y-5" onSubmit={handleSubmit}>
+      <ErrorMessage>{error}</ErrorMessage>
+      <label className="block space-y-2 text-sm font-semibold text-ink">
+        Nom d’utilisateur
+        <input
+          className="form-input"
+          autoComplete="username"
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          required
+        />
+      </label>
+      <label className="block space-y-2 text-sm font-semibold text-ink">
+        Mot de passe
+        <input
+          className="form-input"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          required
+        />
+      </label>
+      <button className="button-primary w-full" type="submit" disabled={isSubmitting}>
+        {isSubmitting ? 'Connexion…' : 'Se connecter'}
+      </button>
+      <p className="text-center text-xs leading-5 text-slate-500">
+        Utilisez le compte de démonstration fourni par votre cabinet.
+      </p>
+    </form>
+  )
+}

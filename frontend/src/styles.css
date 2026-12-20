@@ -1,0 +1,60 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  color: #18313b;
+  background: #f7f8f5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(8, 126, 128, 0.25);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .font-display {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+  }
+
+  .form-input {
+    @apply block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-normal text-ink outline-none transition placeholder:text-slate-400 focus:border-teal focus:ring-4 focus:ring-teal/10;
+  }
+
+  .button-primary {
+    @apply inline-flex min-h-12 items-center justify-center rounded-xl bg-teal px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal/90 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .button-secondary {
+    @apply inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-teal/40 hover:text-teal;
+  }
+
+  .tab-button {
+    @apply border-b-2 border-transparent pb-3 text-sm font-semibold text-slate-500 transition hover:text-ink;
+  }
+
+  .tab-button-active {
+    @apply border-teal text-teal;
+  }
+
+  .status-pill {
+    @apply inline-flex items-center rounded-full px-3 py-1.5 text-xs font-semibold;
+  }
+}
