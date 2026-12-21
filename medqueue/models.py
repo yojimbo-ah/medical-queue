@@ -2,6 +2,7 @@ import uuid
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models import Q
 
 
 class User(AbstractUser):
@@ -24,12 +25,156 @@ class Specialty(models.Model):
         return self.name
 
 
+class ReviewStatus(models.TextChoices):
+    PENDING = 'PENDING', 'Pending'
+    APPROVED = 'APPROVED', 'Approved'
+    REJECTED = 'REJECTED', 'Rejected'
+
+
+class Clinic(models.Model):
+    name = models.CharField(max_length=160)
+    address = models.CharField(max_length=255)
+    city = models.CharField(max_length=120, db_index=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('name', 'city')
+
+    def __str__(self):
+        return f'{self.name} — {self.city}'
+
+
+class ClinicApplication(models.Model):
+    applicant = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name='clinic_applications'
+    )
+    clinic_name = models.CharField(max_length=160)
+    address = models.CharField(max_length=255)
+    city = models.CharField(max_length=120)
+    specialty = models.ForeignKey(
+        Specialty, on_delete=models.PROTECT, related_name='clinic_applications'
+    )
+    request_text = models.TextField(max_length=5000)
+    status = models.CharField(
+        max_length=10, choices=ReviewStatus.choices, default=ReviewStatus.PENDING
+    )
+    decision_note = models.TextField(max_length=2000, blank=True)
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name='reviewed_clinic_applications',
+        null=True,
+        blank=True,
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    attachment_public_id = models.CharField(max_length=255, blank=True)
+    attachment_resource_type = models.CharField(max_length=10, blank=True)
+    attachment_format = models.CharField(max_length=10, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-created_at',)
+        constraints = [
+            models.UniqueConstraint(
+                fields=('applicant',),
+                condition=Q(status=ReviewStatus.PENDING),
+                name='uniq_pending_clinic_app',
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.clinic_name} — {self.get_status_display()}'
+
+
+class ClinicMembership(models.Model):
+    clinic = models.ForeignKey(Clinic, on_delete=models.PROTECT, related_name='memberships')
+    user = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name='clinic_memberships'
+    )
+    specialty = models.ForeignKey(
+        Specialty,
+        on_delete=models.PROTECT,
+        related_name='clinic_memberships',
+        null=True,
+        blank=True,
+    )
+    is_active = models.BooleanField(default=True)
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('clinic__name', 'user__username')
+        constraints = [
+            models.UniqueConstraint(fields=('clinic', 'user'), name='uniq_clinic_user')
+        ]
+
+    def __str__(self):
+        return f'{self.user} — {self.clinic}'
+
+
+class ClinicMembershipRequest(models.Model):
+    clinic = models.ForeignKey(
+        Clinic, on_delete=models.PROTECT, related_name='membership_requests'
+    )
+    user = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name='clinic_membership_requests'
+    )
+    specialty = models.ForeignKey(
+        Specialty,
+        on_delete=models.PROTECT,
+        related_name='clinic_membership_requests',
+        null=True,
+        blank=True,
+    )
+    status = models.CharField(
+        max_length=10, choices=ReviewStatus.choices, default=ReviewStatus.PENDING
+    )
+    decision_note = models.TextField(max_length=2000, blank=True)
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name='reviewed_clinic_membership_requests',
+        null=True,
+        blank=True,
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-created_at',)
+        constraints = [
+            models.UniqueConstraint(
+                fields=('clinic', 'user'),
+                condition=Q(status=ReviewStatus.PENDING),
+                name='uniq_pending_membership',
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.user} — {self.clinic} ({self.get_status_display()})'
+
+
 class ConsultationDay(models.Model):
     assigned_staff = models.ForeignKey(
         User,
         on_delete=models.PROTECT,
         related_name='consultation_days',
         limit_choices_to={'role__in': (User.Role.SECRETARY, User.Role.DOCTOR)},
+    )
+    clinic = models.ForeignKey(
+        Clinic,
+        on_delete=models.PROTECT,
+        related_name='consultation_days',
+        null=True,
+        blank=True,
+    )
+    doctor = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name='doctor_consultation_days',
+        limit_choices_to={'role': User.Role.DOCTOR},
+        null=True,
+        blank=True,
     )
     date = models.DateField()
     is_open = models.BooleanField(default=True)
@@ -39,12 +184,14 @@ class ConsultationDay(models.Model):
         ordering = ('-date',)
         constraints = [
             models.UniqueConstraint(
-                fields=('assigned_staff', 'date'), name='unique_staff_consultation_day'
+                fields=('clinic', 'doctor', 'date'),
+                condition=Q(doctor__isnull=False),
+                name='uniq_clinic_doc_day',
             )
         ]
 
     def __str__(self):
-        return f'{self.assigned_staff} — {self.date}'
+        return f'{self.doctor or self.assigned_staff} — {self.date}'
 
 
 class Ticket(models.Model):

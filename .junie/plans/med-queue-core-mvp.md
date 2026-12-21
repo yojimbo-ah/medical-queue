@@ -9,10 +9,14 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 
 ### In Scope
 - Patient and staff (Secrétaire/Médecin) login and role-based permissions.
+- Doctors can apply to open a clinic with clinic details, a written request, and supporting attachments; administrators review and approve or reject applications.
+- Doctors and secretaries can request membership in an approved clinic; clinic doctors or secretaries review requests, and doctor requests include a specialty.
+- Patients can search clinics, open a clinic, browse its approved doctors, and book with a selected doctor.
 - Staff can open/manage a consultation day; patients can select a specialty and visit reason, book a ticket, and check its queue position/ETA.
 - Staff can call, start, complete, mark absent, or record a delay for tickets through the required state rules.
 - Queue estimates recalculate after absence, delay, and emergency insertion; `Urgence` is prioritized ahead of ordinary waiting tickets, `Contrôle` takes 10 minutes, and `Consultation` takes 20 minutes.
 - Generate a QR code locally for each ticket and import the normalized specialty CSV with useful row-level validation errors.
+- Store clinic application attachments in Cloudinary; Cloudinary is media storage, not the Django/React application host.
 - Simple responsive React screens, clear loading/error states, and a staff dashboard refreshed by polling.
 
 ### Deferred
@@ -22,6 +26,9 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 - Patients cannot access staff queue actions or other patients’ ticket details; staff-only actions are enforced on the server.
 - Illegal ticket transitions and attempts to change terminal tickets are rejected with an appropriate `409` response.
 - Queue ordering and all subsequent waiting-ticket ETAs update consistently when urgent, absent, or delayed tickets change the queue.
+- Only approved clinics and active clinic doctors are discoverable for patient booking; a doctor’s specialty and clinic membership are granted only through an accepted request.
+- Only administrators can approve/reject clinic-opening applications; only active clinic doctors or secretaries can decide membership requests for their clinic.
+- Application attachments are validated, stored outside the app filesystem, and not exposed through public clinic/patient discovery responses.
 
 # Technical Design
 
@@ -34,19 +41,25 @@ The repository is a Django 4.2 starter. `gl_project/settings.py` has only Django
 - Use JWT authentication with explicit token lifetimes, a custom Django user role (`PATIENT`, `SECRETARY`, `DOCTOR`), and Argon2 password hashing. Keep API CORS restricted to local development and the eventual frontend origin.
 - Use Neon PostgreSQL as the free hosted database target; keep connection details and secrets in environment variables. Free app hosting is deferred. Use short-interval REST polling for the staff dashboard instead of adding a WebSocket subsystem.
 - Use a local QR-generation library and a Django management command for CSV import; neither requires a paid external service.
+- Model clinic applications separately from approved clinics, and clinic membership requests separately from active clinic membership; use Django admin/superuser authorization for clinic-opening decisions and clinic-scoped active staff for membership decisions.
+- Use Cloudinary only for doctor-submitted application attachments, with credentials in environment variables and private/signed access for reviewers; do not treat it as the frontend or backend host.
 
 ### Data Models / API Contracts
 - `User`: Django auth user with a role; staff operations accept secretary/doctor roles and patient ticket reads are ownership-scoped.
 - `Specialty`: imported specialty name and average-duration metadata. `Ticket` also has a fixed visit-reason choice (`CONTROLE`, `CONSULTATION`, `URGENCE`); ETA rules use the stated 10/20-minute reason durations, while specialty duration remains catalog metadata.
 - `ConsultationDay`: assigned staff member, date, and open/closed state.
-- `Ticket`: patient, consultation day, specialty, visit reason, daily number, status, delay minutes, and estimated start time. Preserve ticket history; do not delete or rewrite finalized tickets.
-- Core routes: JWT token/refresh; list specialties; staff create/list consultation days; patient create/list-own tickets and read-own ticket status; staff read a day queue and invoke explicit call/start/complete/absent/delay actions. Views validate serializers and permissions, then delegate queue changes to services. Invalid transitions return `409`; authentication/role/ownership failures use `401`/`403` (or non-disclosing `404` for another user’s ticket).
+- `Clinic`: approved clinic identity and searchable location details; clinic-scoped active doctor/secretary memberships.
+- `ClinicApplication`: doctor applicant, proposed clinic details, request statement, attachment references, review status, and admin decision metadata.
+- `ClinicMembershipRequest`: user, clinic, requested role, required specialty for doctors, status, and clinic staff reviewer; accepted requests create active memberships.
+- `ConsultationDay`: clinic, assigned doctor/staff, date, and open/closed state. `Ticket` must remain scoped to the selected clinic and doctor while preserving its existing queue fields/history.
+- Core routes also include clinic application submission/review, membership request/decision, patient clinic search and clinic doctor listing, and clinic/doctor-specific day booking. Views validate serializers and permissions, then delegate workflow changes to services. Invalid transitions return `409`; authentication/role/ownership failures use `401`/`403` (or non-disclosing `404` for another user’s resource).
 - Valid state flow: `EN_ATTENTE → APPELE → EN_CONSULTATION → TERMINE`, with `APPELE → ABSENT`; `TERMINE` and `ABSENT` are terminal. Emergencies go to the front of the waiting queue, preserving FIFO within the same priority.
 
 ### Components and File Structure
 - Update `gl_project/settings.py`, `gl_project/urls.py`, and `pyproject.toml` for DRF, JWT, Argon2, CORS, environment-based settings, and the backend app.
 - Add `medqueue/models.py`, `serializers.py`, `permissions.py`, `services.py`, `views.py`, and `urls.py`; add migrations, focused tests, and `medqueue/management/commands/import_specialties.py` plus a small demo seed command.
-- Add `frontend/` as a Vite React app with `src/context/`, patient booking/status screens, and the staff queue dashboard. Keep API calls in a small client module and use a QR library to encode a ticket reference without embedding private patient details.
+- Extend the backend with clinic/application/membership models and APIs, clinic-scoped permissions, and Cloudinary-backed private attachment storage configured only through environment variables.
+- Add `frontend/` as a Vite React app with `src/context/`, patient clinic search/doctor selection/booking, clinic application and membership request screens, and the staff queue dashboard. Keep API calls in a small client module and use a QR library to encode a ticket reference without embedding private patient details.
 
 ### Architecture Diagram
 ```mermaid
@@ -75,6 +88,9 @@ SpecialtyImport --> DjangoORM
 - Verify valid state transitions succeed, invalid jumps return `409`, patient/staff permissions are enforced, and one patient cannot read another patient’s ticket.
 - Verify CSV rows import cleanly when valid and malformed rows report actionable errors; verify QR output contains only a ticket reference.
 - Verify React loading/error states and that the staff queue refreshes through polling.
+- Verify clinic search returns only approved clinics, doctor listings include only active clinic doctors with their specialty, and booking targets the selected doctor.
+- Verify only superusers can decide clinic applications, only clinic staff can decide membership requests for their clinic, rejected/pending members cannot manage queues, and specialty is required for doctors.
+- Verify attachment type/size validation and storage behavior with Cloudinary mocked; confirm private attachment references are not exposed in public clinic results.
 
 # Delivery Steps
 
@@ -104,3 +120,29 @@ Authorized staff can see the active consultation queue and manage ticket progres
 - Add staff-only consultation-day and queue screens in `frontend/`, with controls matching the backend’s allowed ticket transitions.
 - Refresh queue data on a short polling interval and display current status, priority, and estimated consultation time; avoid a WebSocket dependency for this MVP.
 - Include clear action results and handle `403`, `404`, `409`, and server errors without losing the current queue view.
+
+### ✓ Step 5: Add clinic workflows, approvals, and clinic-scoped booking APIs
+Doctors can apply to open clinics, staff can request clinic membership, and patients can discover approved clinics and their doctors.
+- Add clinic, clinic application, clinic membership, and membership request models with migrations; represent clinic request text and attachment metadata without exposing files through public API responses.
+- Restrict clinic-opening application decisions to administrators; allow only active doctors/secretaries in the relevant clinic to approve or reject membership requests, requiring a specialty for doctor requests.
+- Add clinic search and clinic-doctor listing APIs, and scope consultation days, ticket booking, and staff queue permissions to the selected clinic/doctor.
+- Add service and API tests for approval paths, cross-clinic isolation, discovery filters, specialty validation, and unauthorized access.
+
+### ✓ Step 6: Build clinic discovery and onboarding screens
+Patients can search clinics and choose a doctor; doctors and secretaries can apply for clinic access from the React client.
+- Add patient clinic search and clinic detail/doctor-list screens, then connect doctor selection to the existing booking and ticket-status flow.
+- Add doctor clinic-opening application and doctor/secretary membership-request forms, including application statement and attachment selection.
+- Add clinic staff membership-request review controls and clear pending/approved/rejected states; preserve loading and API error handling.
+
+### ✓ Step 7: Integrate Cloudinary for private clinic application attachments
+Doctor-submitted clinic application files are stored externally and available only to authorized reviewers.
+- Configure Cloudinary credentials and storage behavior through environment variables; do not use Cloudinary as the React or Django application host.
+- Validate allowed attachment formats and size on the server, store private Cloudinary identifiers, and provide reviewer-only access without exposing signed links in patient-facing responses.
+- Add mocked storage tests for uploads, validation failures, and provider errors; document required environment variables in `.env.example`.
+
+### ✓ Step 8: Audit API and queue behavior, then polish the React experience
+All API routes and queue rules have meaningful integration coverage, and the frontend is ready to support the planned patient and staff workflows rather than acting as a test-only shell.
+- Inventory every API route and verify response shapes, authentication, role/clinic scoping, ownership, validation, and error behavior; add focused regression tests for gaps.
+- Exercise queue ordering, state transitions, urgent placement, delays, absence, and ETA recalculation through service and API tests, fixing any confirmed defects.
+- Improve the patient and staff screens with consistent responsive layout, clear navigation, polished clinic/doctor selection and ticket status, and complete loading/empty/error/success states.
+- Run backend and frontend validation and, when local servers are available, smoke-test the key user journeys in the IDE browser.

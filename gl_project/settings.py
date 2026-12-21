@@ -134,6 +134,10 @@ CORS_ALLOWED_ORIGINS = env.list(
 )
 CORS_ALLOW_CREDENTIALS = False
 
+CLOUDINARY_CLOUD_NAME = env.str('CLOUDINARY_CLOUD_NAME', default='')
+CLOUDINARY_API_KEY = env.str('CLOUDINARY_API_KEY', default='')
+CLOUDINARY_API_SECRET = env.str('CLOUDINARY_API_SECRET', default='')
+
 
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators

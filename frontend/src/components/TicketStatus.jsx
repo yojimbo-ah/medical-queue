@@ -30,6 +30,9 @@ function TicketCard({ ticket }) {
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal">Ticket #{ticket.daily_number}</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-ink">{ticket.specialty_name}</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              {ticket.clinic_name || 'Cabinet'}{ticket.doctor_name ? ` · Dr. ${ticket.doctor_name}` : ''}
+            </p>
           </div>
           <span className={`status-pill ${terminal ? 'bg-slate-100 text-slate-600' : 'bg-mint text-teal'}`}>
             {statusLabels[ticket.status] || ticket.status}

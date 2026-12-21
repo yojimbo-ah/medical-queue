@@ -1,7 +1,70 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
+from django.utils import timezone as django_timezone
 from rest_framework.test import APIClient
 
 from medqueue.models import Ticket, User
+
+
+@pytest.mark.django_db
+def test_queue_api_recalculates_urgent_delay_and_absence(medqueue_clinic, monkeypatch):
+    from medqueue import services
+
+    now = datetime(2026, 12, 21, 10, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(services.timezone, 'now', lambda: now)
+    clinic = medqueue_clinic
+    patient_client = APIClient()
+    patient_client.force_authenticate(clinic['patient'])
+    staff_client = APIClient()
+    staff_client.force_authenticate(clinic['staff'])
+
+    def book(reason):
+        return patient_client.post(
+            '/api/tickets/',
+            {
+                'consultation_day': clinic['consultation_day'].pk,
+                'visit_reason': reason,
+            },
+            format='json',
+        )
+
+    first = book(Ticket.VisitReason.CONTROLE)
+    second = book(Ticket.VisitReason.CONSULTATION)
+    urgent = book(Ticket.VisitReason.URGENCE)
+    assert [first.status_code, second.status_code, urgent.status_code] == [201, 201, 201]
+    assert [urgent.data['daily_number'], first.data['daily_number'], second.data['daily_number']] == [3, 1, 2]
+    initial_queue = patient_client.get('/api/tickets/').data
+    scheduled = {ticket['daily_number']: ticket['estimated_start_at'] for ticket in initial_queue}
+    assert scheduled[3] == django_timezone.localtime(now).isoformat()
+    assert scheduled[1] == django_timezone.localtime(now + timedelta(minutes=20)).isoformat()
+    assert scheduled[2] == django_timezone.localtime(now + timedelta(minutes=30)).isoformat()
+
+    urgent_id = urgent.data['id']
+    assert staff_client.post(f'/api/tickets/{urgent_id}/call/').status_code == 200
+    assert staff_client.post(f'/api/tickets/{urgent_id}/start/').status_code == 200
+    assert staff_client.post(f'/api/tickets/{urgent_id}/delay/', {'minutes': 5}).status_code == 200
+    queue = staff_client.get(f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/")
+    assert queue.status_code == 200
+    assert [ticket['daily_number'] for ticket in queue.data] == [3, 1, 2]
+    assert queue.data[1]['estimated_start_at'] == django_timezone.localtime(
+        now + timedelta(minutes=25)
+    ).isoformat()
+    assert queue.data[2]['estimated_start_at'] == django_timezone.localtime(
+        now + timedelta(minutes=35)
+    ).isoformat()
+
+    assert staff_client.post(f'/api/tickets/{urgent_id}/complete/').status_code == 200
+    assert staff_client.post(f"/api/tickets/{first.data['id']}/call/").status_code == 200
+    assert staff_client.post(f"/api/tickets/{first.data['id']}/absent/").status_code == 200
+    after_absence = staff_client.get(
+        f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/"
+    )
+    assert after_absence.data[0]['daily_number'] == 2
+    assert after_absence.data[0]['estimated_start_at'] == django_timezone.localtime(
+        now
+    ).isoformat()
+    assert staff_client.post(f"/api/tickets/{first.data['id']}/absent/").status_code == 409
 
 
 @pytest.mark.django_db

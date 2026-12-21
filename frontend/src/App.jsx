@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import BookingForm from './components/BookingForm.jsx'
 import LoginForm from './components/LoginForm.jsx'
+import StaffClinicAccess from './components/StaffClinicAccess.jsx'
 import StaffDashboard from './components/StaffDashboard.jsx'
 import TicketStatus from './components/TicketStatus.jsx'
 import { useAuth } from './context/AuthContext.jsx'
@@ -109,7 +110,7 @@ function PatientWorkspace() {
           <>
             <h2 className="font-display text-xl font-semibold text-ink">Préparez votre visite</h2>
             <p className="mb-6 mt-2 text-sm leading-6 text-slate-500">
-              Choisissez une spécialité et un motif. Les urgences sont placées en priorité.
+              Recherchez un cabinet, choisissez un médecin et un motif. Les urgences sont prioritaires.
             </p>
             <BookingForm onBooked={handleBooked} />
           </>
@@ -129,6 +130,7 @@ function PatientWorkspace() {
 
 function StaffWorkspace({ role }) {
   const { logout } = useAuth()
+  const [activeSection, setActiveSection] = useState('queue')
   return (
     <main className="min-h-screen bg-paper px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-6xl">
@@ -142,7 +144,31 @@ function StaffWorkspace({ role }) {
           </div>
           <button className="button-secondary" type="button" onClick={logout}>Déconnexion</button>
         </header>
-        <StaffDashboard />
+        <nav className="mb-8 flex gap-6 border-b border-slate-200" role="tablist" aria-label="Espace équipe">
+          <button
+            className={`tab-button ${activeSection === 'queue' ? 'tab-button-active' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={activeSection === 'queue'}
+            aria-controls="staff-panel"
+            onClick={() => setActiveSection('queue')}
+          >
+            File d’attente
+          </button>
+          <button
+            className={`tab-button ${activeSection === 'access' ? 'tab-button-active' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={activeSection === 'access'}
+            aria-controls="staff-panel"
+            onClick={() => setActiveSection('access')}
+          >
+            Accès aux cabinets
+          </button>
+        </nav>
+        <section id="staff-panel" role="tabpanel" className="min-w-0">
+          {activeSection === 'queue' ? <StaffDashboard /> : <StaffClinicAccess role={role} />}
+        </section>
       </div>
     </main>
   )

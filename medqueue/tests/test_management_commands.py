@@ -5,7 +5,13 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
 
-from medqueue.models import ConsultationDay, Specialty, User
+from medqueue.models import (
+    Clinic,
+    ClinicMembership,
+    ConsultationDay,
+    Specialty,
+    User,
+)
 
 
 @pytest.mark.django_db
@@ -50,3 +56,12 @@ def test_seed_demo_requires_password_and_is_repeatable():
     assert Specialty.objects.count() == 4
     assert ConsultationDay.objects.filter(date=timezone.localdate()).count() == 1
     assert User.objects.get(username='demo.doctor').role == User.Role.DOCTOR
+    clinic = Clinic.objects.get(name='Cabinet Médical Démo')
+    doctor = User.objects.get(username='demo.doctor')
+    assert ClinicMembership.objects.get(clinic=clinic, user=doctor).specialty.name == 'Cardiologie'
+    assert ClinicMembership.objects.get(
+        clinic=clinic, user__username='demo.secretary'
+    ).specialty is None
+    demo_day = ConsultationDay.objects.get(date=timezone.localdate())
+    assert demo_day.clinic == clinic
+    assert demo_day.doctor == doctor

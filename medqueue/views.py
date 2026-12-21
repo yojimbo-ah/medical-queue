@@ -1,6 +1,10 @@
 from django.utils import timezone
+from django.db.models import F, Q
+from django.http import HttpResponseRedirect
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -8,23 +12,62 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.views import APIView
 
 from medqueue import services
-from medqueue.models import ConsultationDay, Specialty, Ticket
-from medqueue.permissions import IsMedQueueStaff, IsPatient
+from medqueue.attachments import CloudinaryUnavailable, clinic_application_attachment_url
+from medqueue.models import (
+    Clinic,
+    ClinicApplication,
+    ClinicMembership,
+    ClinicMembershipRequest,
+    ConsultationDay,
+    ReviewStatus,
+    Specialty,
+    Ticket,
+    User,
+)
+from medqueue.permissions import (
+    IsDoctor,
+    IsDoctorOrPlatformAdmin,
+    IsMedQueueStaff,
+    IsPatient,
+    IsPlatformAdmin,
+)
 from medqueue.serializers import (
+    ClinicApplicationSerializer,
+    ClinicDoctorSerializer,
+    ClinicMembershipRequestCreateSerializer,
+    ClinicMembershipRequestSerializer,
+    ClinicSerializer,
     ConsultationDaySerializer,
+    HealthSerializer,
     MedQueueTokenObtainPairSerializer,
+    OpenConsultationDayFilterSerializer,
     OpenConsultationDaySerializer,
     PatientTicketSerializer,
+    ReviewDecisionSerializer,
     SpecialtySerializer,
+    StaffClinicMembershipSerializer,
     StaffQueueTicketSerializer,
     TicketBookingSerializer,
     TicketDelaySerializer,
 )
-from medqueue.services import ConsultationDayClosed, InvalidTicketTransition
+from medqueue.services import (
+    ClinicStaffRequired,
+    ClinicWorkflowConflict,
+    ConsultationDayClosed,
+    InvalidTicketTransition,
+)
 
 
 class MedQueueTokenObtainPairView(TokenObtainPairView):
     serializer_class = MedQueueTokenObtainPairSerializer
+
+
+class HealthView(APIView):
+    permission_classes = (AllowAny,)
+
+    @extend_schema(responses=HealthSerializer)
+    def get(self, request):
+        return Response({'status': 'ok'})
 
 
 class SpecialtyListView(ListAPIView):
@@ -33,17 +76,235 @@ class SpecialtyListView(ListAPIView):
     permission_classes = (AllowAny,)
 
 
+class ClinicConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = 'The requested clinic action conflicts with its current state.'
+    default_code = 'clinic_conflict'
+
+
+class AttachmentServiceUnavailable(APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = 'The attachment service is temporarily unavailable.'
+    default_code = 'attachment_service_unavailable'
+
+
+class ClinicListView(ListAPIView):
+    serializer_class = ClinicSerializer
+    permission_classes = (AllowAny,)
+
+    def get_queryset(self):
+        queryset = Clinic.objects.filter(is_active=True)
+        search = self.request.query_params.get('search', '').strip()
+        if search:
+            queryset = queryset.filter(
+                Q(name__icontains=search)
+                | Q(city__icontains=search)
+                | Q(address__icontains=search)
+            )
+        return queryset
+
+
+class ClinicDoctorListView(ListAPIView):
+    serializer_class = ClinicDoctorSerializer
+    permission_classes = (AllowAny,)
+
+    def get_queryset(self):
+        clinic = get_object_or_404(Clinic.objects.filter(is_active=True), pk=self.kwargs['clinic_id'])
+        queryset = ClinicMembership.objects.filter(
+            clinic=clinic,
+            is_active=True,
+            user__role=User.Role.DOCTOR,
+            user__is_active=True,
+            specialty__isnull=False,
+        ).select_related('user', 'specialty')
+        search = self.request.query_params.get('search', '').strip()
+        if search:
+            queryset = queryset.filter(
+                Q(user__first_name__icontains=search)
+                | Q(user__last_name__icontains=search)
+                | Q(user__username__icontains=search)
+                | Q(specialty__name__icontains=search)
+            )
+        return queryset
+
+
+class ClinicApplicationListCreateView(ListCreateAPIView):
+    serializer_class = ClinicApplicationSerializer
+    permission_classes = (IsDoctor,)
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [IsDoctorOrPlatformAdmin()]
+        return [permission() for permission in self.permission_classes]
+
+    def get_queryset(self):
+        if self.request.user.is_superuser:
+            queryset = ClinicApplication.objects.all()
+        else:
+            queryset = ClinicApplication.objects.filter(applicant=self.request.user)
+        queryset = queryset.select_related('applicant', 'specialty', 'reviewed_by')
+        status_filter = self.request.query_params.get('status')
+        if status_filter:
+            if status_filter not in ReviewStatus.values:
+                raise ValidationError({'status': 'Select a valid application status.'})
+            queryset = queryset.filter(status=status_filter)
+        return queryset
+
+    def perform_create(self, serializer):
+        try:
+            serializer.save(applicant=self.request.user)
+        except ClinicWorkflowConflict as exc:
+            raise ClinicConflict(str(exc)) from exc
+        except CloudinaryUnavailable as exc:
+            raise AttachmentServiceUnavailable(str(exc)) from exc
+
+
+class MyClinicMembershipListView(ListAPIView):
+    serializer_class = StaffClinicMembershipSerializer
+    permission_classes = (IsMedQueueStaff,)
+
+    def get_queryset(self):
+        return ClinicMembership.objects.filter(
+            user=self.request.user,
+            is_active=True,
+            clinic__is_active=True,
+        ).select_related('clinic', 'specialty', 'user')
+
+
+class MyClinicMembershipRequestListView(ListAPIView):
+    serializer_class = ClinicMembershipRequestSerializer
+    permission_classes = (IsMedQueueStaff,)
+
+    def get_queryset(self):
+        return ClinicMembershipRequest.objects.filter(user=self.request.user).select_related(
+            'clinic', 'user', 'specialty'
+        )
+
+
+class ClinicApplicationReviewView(APIView):
+    permission_classes = (IsPlatformAdmin,)
+    serializer_class = ReviewDecisionSerializer
+
+    @extend_schema(request=ReviewDecisionSerializer, responses=ClinicApplicationSerializer)
+    def post(self, request, pk):
+        serializer = ReviewDecisionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            application = services.review_clinic_application(
+                application_id=pk,
+                reviewer=request.user,
+                decision=serializer.validated_data['decision'],
+                decision_note=serializer.validated_data.get('decision_note', ''),
+            )
+        except ClinicApplication.DoesNotExist as exc:
+            raise NotFound() from exc
+        except ClinicWorkflowConflict as exc:
+            raise ClinicConflict(str(exc)) from exc
+        return Response(ClinicApplicationSerializer(application).data)
+
+
+class ClinicApplicationAttachmentView(APIView):
+    permission_classes = (IsPlatformAdmin,)
+    serializer_class = ClinicApplicationSerializer
+
+    @extend_schema(
+        request=None,
+        responses={302: OpenApiResponse(description='Redirect to a temporary private download URL.')},
+    )
+    def get(self, request, pk):
+        application = get_object_or_404(ClinicApplication, pk=pk)
+        if not application.attachment_public_id:
+            raise NotFound()
+        try:
+            url = clinic_application_attachment_url(application)
+        except CloudinaryUnavailable as exc:
+            raise AttachmentServiceUnavailable(str(exc)) from exc
+        response = HttpResponseRedirect(url)
+        response['Cache-Control'] = 'no-store'
+        return response
+
+
+class ClinicMembershipRequestListCreateView(ListCreateAPIView):
+    permission_classes = (IsMedQueueStaff,)
+
+    def get_serializer_class(self):
+        if self.request.method == 'POST':
+            return ClinicMembershipRequestCreateSerializer
+        return ClinicMembershipRequestSerializer
+
+    def get_clinic(self):
+        return get_object_or_404(
+            Clinic.objects.filter(is_active=True), pk=self.kwargs['clinic_id']
+        )
+
+    def get_queryset(self):
+        clinic = self.get_clinic()
+        if not services.is_clinic_staff(self.request.user, clinic):
+            raise NotFound()
+        return ClinicMembershipRequest.objects.filter(clinic=clinic).select_related(
+            'clinic', 'user', 'specialty'
+        )
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            membership_request = services.create_membership_request(
+                clinic=self.get_clinic(),
+                user=request.user,
+                specialty=serializer.validated_data.get('specialty'),
+            )
+        except ClinicWorkflowConflict as exc:
+            raise ClinicConflict(str(exc)) from exc
+        return Response(
+            ClinicMembershipRequestSerializer(membership_request).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ClinicMembershipRequestReviewView(APIView):
+    permission_classes = (IsMedQueueStaff,)
+    serializer_class = ReviewDecisionSerializer
+
+    @extend_schema(
+        request=ReviewDecisionSerializer,
+        responses=ClinicMembershipRequestSerializer,
+    )
+    def post(self, request, pk):
+        serializer = ReviewDecisionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            membership_request = services.review_membership_request(
+                request_id=pk,
+                reviewer=request.user,
+                decision=serializer.validated_data['decision'],
+                decision_note=serializer.validated_data.get('decision_note', ''),
+            )
+        except ClinicMembershipRequest.DoesNotExist as exc:
+            raise NotFound() from exc
+        except ClinicStaffRequired as exc:
+            raise NotFound() from exc
+        except ClinicWorkflowConflict as exc:
+            raise ClinicConflict(str(exc)) from exc
+        return Response(ClinicMembershipRequestSerializer(membership_request).data)
+
+
 class ConsultationDayListCreateView(ListCreateAPIView):
     serializer_class = ConsultationDaySerializer
     permission_classes = (IsMedQueueStaff,)
 
     def get_queryset(self):
-        return ConsultationDay.objects.filter(assigned_staff=self.request.user).select_related(
-            'assigned_staff'
+        return services.staff_consultation_days(self.request.user).select_related(
+            'assigned_staff', 'clinic', 'doctor'
         )
 
     def perform_create(self, serializer):
-        serializer.save(assigned_staff=self.request.user)
+        try:
+            serializer.save()
+        except ClinicWorkflowConflict as exc:
+            raise ClinicConflict(str(exc)) from exc
+        except ClinicStaffRequired as exc:
+            raise NotFound() from exc
 
 
 class OpenConsultationDayListView(ListAPIView):
@@ -51,9 +312,24 @@ class OpenConsultationDayListView(ListAPIView):
     permission_classes = (AllowAny,)
 
     def get_queryset(self):
-        return ConsultationDay.objects.filter(
-            date=timezone.localdate(), is_open=True
-        ).order_by('date')
+        filters = OpenConsultationDayFilterSerializer(data=self.request.query_params)
+        filters.is_valid(raise_exception=True)
+        queryset = ConsultationDay.objects.filter(
+            date=timezone.localdate(),
+            is_open=True,
+            clinic__is_active=True,
+            doctor__isnull=False,
+            doctor__is_active=True,
+            doctor__clinic_memberships__clinic_id=F('clinic_id'),
+            doctor__clinic_memberships__is_active=True,
+        ).select_related('clinic', 'doctor').order_by('date')
+        clinic_id = filters.validated_data.get('clinic')
+        doctor_id = filters.validated_data.get('doctor')
+        if clinic_id:
+            queryset = queryset.filter(clinic_id=clinic_id)
+        if doctor_id:
+            queryset = queryset.filter(doctor_id=doctor_id)
+        return queryset.distinct()
 
 
 class TicketConflict(APIException):
@@ -67,7 +343,10 @@ class PatientTicketListCreateView(ListCreateAPIView):
 
     def get_queryset(self):
         return Ticket.objects.filter(patient=self.request.user).select_related(
-            'consultation_day', 'specialty'
+            'consultation_day',
+            'consultation_day__clinic',
+            'consultation_day__doctor',
+            'specialty',
         )
 
     def get_serializer_class(self):
@@ -94,10 +373,11 @@ class PatientTicketListCreateView(ListCreateAPIView):
             ticket = services.book_ticket(
                 patient=request.user,
                 consultation_day_id=booking['consultation_day'].pk,
-                specialty=booking['specialty'],
                 visit_reason=booking['visit_reason'],
             )
         except ConsultationDayClosed as exc:
+            raise TicketConflict(str(exc)) from exc
+        except ClinicWorkflowConflict as exc:
             raise TicketConflict(str(exc)) from exc
         return Response(
             PatientTicketSerializer(ticket).data,
@@ -111,16 +391,22 @@ class PatientTicketDetailView(RetrieveAPIView):
 
     def get_queryset(self):
         return Ticket.objects.filter(patient=self.request.user).select_related(
-            'consultation_day', 'specialty'
+            'consultation_day',
+            'consultation_day__clinic',
+            'consultation_day__doctor',
+            'specialty',
         )
+
 
 class StaffQueueView(APIView):
     permission_classes = (IsMedQueueStaff,)
+    serializer_class = StaffQueueTicketSerializer
 
+    @extend_schema(responses=StaffQueueTicketSerializer(many=True))
     def get(self, request, day_id):
         try:
-            consultation_day = ConsultationDay.objects.get(
-                pk=day_id, assigned_staff=request.user
+            consultation_day = services.get_staff_consultation_day(
+                day_id=day_id, staff_user=request.user
             )
         except ConsultationDay.DoesNotExist as exc:
             raise NotFound() from exc
@@ -133,8 +419,10 @@ class StaffQueueView(APIView):
 
 class StaffTicketActionView(APIView):
     permission_classes = (IsMedQueueStaff,)
+    serializer_class = StaffQueueTicketSerializer
     action_service = None
 
+    @extend_schema(request=None, responses=StaffQueueTicketSerializer)
     def post(self, request, pk):
         try:
             ticket = self.action_service(ticket_id=pk, staff_user=request.user)
@@ -163,7 +451,12 @@ class AbsentTicketView(StaffTicketActionView):
 
 class DelayTicketView(APIView):
     permission_classes = (IsMedQueueStaff,)
+    serializer_class = TicketDelaySerializer
 
+    @extend_schema(
+        request=TicketDelaySerializer,
+        responses=StaffQueueTicketSerializer,
+    )
     def post(self, request, pk):
         serializer = TicketDelaySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

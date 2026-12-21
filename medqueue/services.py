@@ -1,10 +1,20 @@
 from datetime import timedelta
 
-from django.db import transaction
-from django.db.models import Case, IntegerField, Value, When
+from django.db import IntegrityError, transaction
+from django.db.models import Case, IntegerField, Q, Value, When
 from django.utils import timezone
 
-from medqueue.models import ConsultationDay, Ticket
+from medqueue.attachments import upload_clinic_application_attachment
+from medqueue.models import (
+    Clinic,
+    ClinicApplication,
+    ClinicMembership,
+    ClinicMembershipRequest,
+    ConsultationDay,
+    ReviewStatus,
+    Ticket,
+    User,
+)
 
 
 class ConsultationDayClosed(Exception):
@@ -13,6 +23,221 @@ class ConsultationDayClosed(Exception):
 
 class InvalidTicketTransition(Exception):
     pass
+
+
+class ClinicWorkflowConflict(Exception):
+    pass
+
+
+class ClinicStaffRequired(Exception):
+    pass
+
+
+def is_clinic_staff(user, clinic):
+    return bool(
+        user.is_authenticated
+        and user.is_active
+        and user.role in (User.Role.DOCTOR, User.Role.SECRETARY)
+        and ClinicMembership.objects.filter(
+            clinic=clinic,
+            user=user,
+            is_active=True,
+            clinic__is_active=True,
+        ).exists()
+    )
+
+
+def _is_active_clinic_doctor(user, clinic):
+    return ClinicMembership.objects.filter(
+        clinic=clinic,
+        user=user,
+        user__role=User.Role.DOCTOR,
+        user__is_active=True,
+        is_active=True,
+        specialty__isnull=False,
+    ).exists()
+
+
+@transaction.atomic
+def create_consultation_day(*, clinic, doctor, assigned_staff, date):
+    if not is_clinic_staff(assigned_staff, clinic):
+        raise ClinicStaffRequired('You must be an active member of this clinic.')
+    if not clinic.is_active or not _is_active_clinic_doctor(doctor, clinic):
+        raise ClinicWorkflowConflict('Select an active doctor from this clinic.')
+    if ConsultationDay.objects.filter(
+        clinic=clinic, doctor=doctor, date=date
+    ).exists():
+        raise ClinicWorkflowConflict('This doctor already has a consultation day on that date.')
+    try:
+        with transaction.atomic():
+            return ConsultationDay.objects.create(
+                clinic=clinic,
+                doctor=doctor,
+                assigned_staff=assigned_staff,
+                date=date,
+            )
+    except IntegrityError as exc:
+        raise ClinicWorkflowConflict(
+            'This doctor already has a consultation day on that date.'
+        ) from exc
+
+
+@transaction.atomic
+def create_clinic_application(*, applicant, attachment=None, **application_data):
+    if applicant.role != User.Role.DOCTOR or not applicant.is_active:
+        raise ClinicWorkflowConflict('Only active doctors can apply to open a clinic.')
+    if ClinicApplication.objects.filter(
+        applicant=applicant, status=ReviewStatus.PENDING
+    ).exists():
+        raise ClinicWorkflowConflict('You already have a pending clinic application.')
+
+    attachment_data = (
+        upload_clinic_application_attachment(attachment) if attachment is not None else {}
+    )
+    try:
+        with transaction.atomic():
+            return ClinicApplication.objects.create(
+                applicant=applicant,
+                **application_data,
+                **attachment_data,
+            )
+    except IntegrityError as exc:
+        raise ClinicWorkflowConflict(
+            'You already have a pending clinic application.'
+        ) from exc
+
+
+@transaction.atomic
+def review_clinic_application(*, application_id, reviewer, decision, decision_note=''):
+    if not reviewer.is_superuser:
+        raise ClinicStaffRequired('Only an administrator can review clinic applications.')
+
+    application = ClinicApplication.objects.select_for_update().get(pk=application_id)
+    if application.status != ReviewStatus.PENDING:
+        raise ClinicWorkflowConflict('This clinic application has already been reviewed.')
+    if decision not in (ReviewStatus.APPROVED, ReviewStatus.REJECTED):
+        raise ClinicWorkflowConflict('Choose an approved or rejected decision.')
+
+    if decision == ReviewStatus.APPROVED:
+        if application.applicant.role != User.Role.DOCTOR:
+            raise ClinicWorkflowConflict('Only doctors can open a clinic.')
+        clinic = Clinic.objects.create(
+            name=application.clinic_name,
+            address=application.address,
+            city=application.city,
+        )
+        ClinicMembership.objects.create(
+            clinic=clinic,
+            user=application.applicant,
+            specialty=application.specialty,
+        )
+
+    application.status = decision
+    application.decision_note = decision_note
+    application.reviewed_by = reviewer
+    application.reviewed_at = timezone.now()
+    application.save(
+        update_fields=('status', 'decision_note', 'reviewed_by', 'reviewed_at')
+    )
+    return application
+
+
+@transaction.atomic
+def create_membership_request(*, clinic, user, specialty=None):
+    if not clinic.is_active:
+        raise ClinicWorkflowConflict('This clinic is not accepting membership requests.')
+    if user.role not in (User.Role.DOCTOR, User.Role.SECRETARY):
+        raise ClinicWorkflowConflict('Only doctors and secretaries can request clinic membership.')
+    if user.role == User.Role.DOCTOR and specialty is None:
+        raise ClinicWorkflowConflict('Doctors must select a specialty.')
+    if user.role == User.Role.SECRETARY and specialty is not None:
+        raise ClinicWorkflowConflict('Secretaries do not select a specialty.')
+    if ClinicMembership.objects.filter(clinic=clinic, user=user, is_active=True).exists():
+        raise ClinicWorkflowConflict('You are already a member of this clinic.')
+    if ClinicMembershipRequest.objects.filter(
+        clinic=clinic, user=user, status=ReviewStatus.PENDING
+    ).exists():
+        raise ClinicWorkflowConflict('A membership request is already pending.')
+    try:
+        with transaction.atomic():
+            return ClinicMembershipRequest.objects.create(
+                clinic=clinic,
+                user=user,
+                specialty=specialty,
+            )
+    except IntegrityError as exc:
+        raise ClinicWorkflowConflict(
+            'A membership request is already pending.'
+        ) from exc
+
+
+@transaction.atomic
+def review_membership_request(*, request_id, reviewer, decision, decision_note=''):
+    membership_request = ClinicMembershipRequest.objects.select_for_update().select_related(
+        'clinic', 'user', 'specialty'
+    ).get(pk=request_id)
+    if not is_clinic_staff(reviewer, membership_request.clinic):
+        raise ClinicStaffRequired('Only active clinic staff can review this request.')
+    if membership_request.status != ReviewStatus.PENDING:
+        raise ClinicWorkflowConflict('This membership request has already been reviewed.')
+    if decision not in (ReviewStatus.APPROVED, ReviewStatus.REJECTED):
+        raise ClinicWorkflowConflict('Choose an approved or rejected decision.')
+
+    if decision == ReviewStatus.APPROVED:
+        if membership_request.user.role == User.Role.DOCTOR:
+            if membership_request.specialty is None:
+                raise ClinicWorkflowConflict('Doctor membership requires a specialty.')
+        elif membership_request.user.role != User.Role.SECRETARY or membership_request.specialty:
+            raise ClinicWorkflowConflict('Only doctors or secretaries can join a clinic.')
+        existing_membership = ClinicMembership.objects.select_for_update().filter(
+            clinic=membership_request.clinic, user=membership_request.user
+        ).first()
+        if existing_membership is not None:
+            if existing_membership.is_active:
+                raise ClinicWorkflowConflict('This user is already a clinic member.')
+            existing_membership.is_active = True
+            existing_membership.specialty = membership_request.specialty
+            existing_membership.save(update_fields=('is_active', 'specialty'))
+        else:
+            ClinicMembership.objects.create(
+                clinic=membership_request.clinic,
+                user=membership_request.user,
+                specialty=membership_request.specialty,
+            )
+
+    membership_request.status = decision
+    membership_request.decision_note = decision_note
+    membership_request.reviewed_by = reviewer
+    membership_request.reviewed_at = timezone.now()
+    membership_request.save(
+        update_fields=('status', 'decision_note', 'reviewed_by', 'reviewed_at')
+    )
+    return membership_request
+
+
+def staff_consultation_days(user):
+    return ConsultationDay.objects.filter(
+        Q(clinic__isnull=True, assigned_staff=user)
+        | Q(
+            clinic__is_active=True,
+            clinic__memberships__user=user,
+            clinic__memberships__is_active=True,
+        )
+    ).distinct()
+
+
+def get_staff_consultation_day(*, day_id, staff_user):
+    day = ConsultationDay.objects.select_related('clinic', 'doctor', 'assigned_staff').filter(
+        pk=day_id
+    ).first()
+    if day is None:
+        raise ConsultationDay.DoesNotExist
+    if day.clinic_id:
+        if not is_clinic_staff(staff_user, day.clinic):
+            raise ConsultationDay.DoesNotExist
+    elif day.assigned_staff_id != staff_user.pk:
+        raise ConsultationDay.DoesNotExist
+    return day
 
 
 def _waiting_tickets(consultation_day):
@@ -74,10 +299,7 @@ def recalculate_waiting_estimates(consultation_day, now=None):
 
 def _lock_staff_ticket(ticket_id, staff_user):
     ticket_day = (
-        Ticket.objects.filter(
-            pk=ticket_id,
-            consultation_day__assigned_staff=staff_user,
-        )
+        Ticket.objects.filter(pk=ticket_id)
         .values('consultation_day_id')
         .first()
     )
@@ -87,6 +309,11 @@ def _lock_staff_ticket(ticket_id, staff_user):
     consultation_day = ConsultationDay.objects.select_for_update().get(
         pk=ticket_day['consultation_day_id']
     )
+    if consultation_day.clinic_id:
+        if not is_clinic_staff(staff_user, consultation_day.clinic):
+            raise Ticket.DoesNotExist
+    elif consultation_day.assigned_staff_id != staff_user.pk:
+        raise Ticket.DoesNotExist
     ticket = Ticket.objects.select_for_update().get(
         pk=ticket_id, consultation_day=consultation_day
     )
@@ -94,13 +321,32 @@ def _lock_staff_ticket(ticket_id, staff_user):
 
 
 @transaction.atomic
-def book_ticket(*, patient, consultation_day_id, specialty, visit_reason, now=None):
+def book_ticket(*, patient, consultation_day_id, visit_reason, specialty=None, now=None):
     now = now or timezone.now()
     consultation_day = ConsultationDay.objects.select_for_update().get(
         pk=consultation_day_id
     )
-    if not consultation_day.is_open:
+    if not consultation_day.is_open or (
+        consultation_day.clinic_id and not consultation_day.clinic.is_active
+    ):
         raise ConsultationDayClosed('This consultation day is closed for booking.')
+
+    if consultation_day.clinic_id:
+        doctor_membership = ClinicMembership.objects.filter(
+            clinic=consultation_day.clinic,
+            user=consultation_day.doctor,
+            user__role=User.Role.DOCTOR,
+            user__is_active=True,
+            is_active=True,
+            specialty__isnull=False,
+        ).select_related('specialty').first()
+        if doctor_membership is None:
+            raise ConsultationDayClosed('This doctor is not active in the selected clinic.')
+        if specialty is not None and specialty.pk != doctor_membership.specialty_id:
+            raise ClinicWorkflowConflict('The selected specialty does not match this doctor.')
+        specialty = doctor_membership.specialty
+    elif specialty is None:
+        raise ConsultationDayClosed('A specialty is required for this consultation day.')
 
     last_number = (
         Ticket.objects.filter(consultation_day=consultation_day)

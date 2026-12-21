@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { apiRequest } from '../api/client.js'
 import { EmptyState, ErrorMessage, Loading } from './Feedback.jsx'
@@ -168,26 +168,50 @@ function QueueTicket({ ticket, canCall, busy, onAction }) {
 
 export default function StaffDashboard() {
   const [days, setDays] = useState([])
+  const [memberships, setMemberships] = useState([])
+  const [selectedClinicId, setSelectedClinicId] = useState('')
+  const [doctors, setDoctors] = useState([])
+  const [selectedDoctorId, setSelectedDoctorId] = useState('')
   const [selectedDayId, setSelectedDayId] = useState('')
   const [dayDate, setDayDate] = useState(currentAlgerianDate)
   const [queue, setQueue] = useState([])
   const [isLoadingDays, setIsLoadingDays] = useState(true)
+  const [isLoadingClinics, setIsLoadingClinics] = useState(true)
+  const [isLoadingDoctors, setIsLoadingDoctors] = useState(false)
   const [isLoadingQueue, setIsLoadingQueue] = useState(false)
   const [isCreatingDay, setIsCreatingDay] = useState(false)
   const [busyTicketId, setBusyTicketId] = useState(null)
   const [dayError, setDayError] = useState('')
+  const [clinicError, setClinicError] = useState('')
   const [queueError, setQueueError] = useState('')
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
+  const queueRequestId = useRef(0)
 
   const selectedDay = useMemo(
     () => days.find((day) => day.id.toString() === selectedDayId),
     [days, selectedDayId],
   )
+  const clinicDays = useMemo(
+    () =>
+      days.filter(
+        (day) =>
+          day.clinic?.toString() === selectedClinicId &&
+          day.doctor?.toString() === selectedDoctorId,
+      ),
+    [days, selectedClinicId, selectedDoctorId],
+  )
   const activeTicket = queue.find(
     (ticket) => ticket.status === 'APPELE' || ticket.status === 'EN_CONSULTATION',
   )
   const firstWaitingTicket = queue.find((ticket) => ticket.status === 'EN_ATTENTE')
+
+  useEffect(() => {
+    setSelectedDayId((current) => {
+      if (current && clinicDays.some((day) => day.id.toString() === current)) return current
+      return clinicDays.find((day) => day.is_open)?.id.toString() || clinicDays[0]?.id.toString() || ''
+    })
+  }, [clinicDays])
 
   const loadDays = useCallback(async () => {
     setDayError('')
@@ -205,32 +229,99 @@ export default function StaffDashboard() {
     }
   }, [])
 
+  const loadClinicMemberships = useCallback(async () => {
+    setClinicError('')
+    try {
+      const result = await apiRequest('clinics/mine/')
+      setMemberships(result)
+      setSelectedClinicId((current) => {
+        if (current && result.some((item) => item.clinic.toString() === current)) return current
+        return result[0]?.clinic?.toString() || ''
+      })
+    } catch (error) {
+      setClinicError(error.message || 'Impossible de charger vos cabinets.')
+    } finally {
+      setIsLoadingClinics(false)
+    }
+  }, [])
+
   const loadQueue = useCallback(async (showLoading = false) => {
-    if (!selectedDayId) {
+    const requestId = ++queueRequestId.current
+    const day = days.find((item) => item.id.toString() === selectedDayId)
+    if (
+      !day ||
+      day.clinic?.toString() !== selectedClinicId ||
+      day.doctor?.toString() !== selectedDoctorId
+    ) {
       setQueue([])
+      setQueueError('')
+      setIsLoadingQueue(false)
       return
     }
     if (showLoading) setIsLoadingQueue(true)
     try {
       const result = await apiRequest(`consultation-days/${selectedDayId}/queue/`)
+      if (requestId !== queueRequestId.current) return
       setQueue(result)
       setQueueError('')
     } catch (error) {
+      if (requestId !== queueRequestId.current) return
       setQueueError(error.message || 'Impossible d’actualiser la file.')
     } finally {
-      setIsLoadingQueue(false)
+      if (requestId === queueRequestId.current) setIsLoadingQueue(false)
     }
-  }, [selectedDayId])
+  }, [days, selectedClinicId, selectedDayId, selectedDoctorId])
 
   useEffect(() => {
     loadDays()
   }, [loadDays])
 
   useEffect(() => {
-    if (!selectedDayId) return undefined
+    loadClinicMemberships()
+  }, [loadClinicMemberships])
+
+  useEffect(() => {
+    if (!selectedClinicId) {
+      setDoctors([])
+      setSelectedDoctorId('')
+      return undefined
+    }
+    let active = true
+    setIsLoadingDoctors(true)
+    setClinicError('')
+    apiRequest(`clinics/${selectedClinicId}/doctors/`)
+      .then((result) => {
+        if (!active) return
+        setDoctors(result)
+        setSelectedDoctorId((current) =>
+          result.some((doctor) => doctor.doctor_id.toString() === current)
+            ? current
+            : result[0]?.doctor_id?.toString() || '',
+        )
+      })
+      .catch((error) => {
+        if (active) setClinicError(error.message || 'Impossible de charger les médecins du cabinet.')
+      })
+      .finally(() => {
+        if (active) setIsLoadingDoctors(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [selectedClinicId])
+
+  useEffect(() => {
+    if (!selectedDayId) {
+      setQueue([])
+      setIsLoadingQueue(false)
+      return undefined
+    }
     loadQueue(true)
     const intervalId = window.setInterval(() => loadQueue(), 8000)
-    return () => window.clearInterval(intervalId)
+    return () => {
+      window.clearInterval(intervalId)
+      queueRequestId.current += 1
+    }
   }, [loadQueue, selectedDayId])
 
   async function createDay(event) {
@@ -241,7 +332,11 @@ export default function StaffDashboard() {
     try {
       const created = await apiRequest('consultation-days/', {
         method: 'POST',
-        body: { date: dayDate },
+        body: {
+          date: dayDate,
+          clinic: Number(selectedClinicId),
+          doctor: Number(selectedDoctorId),
+        },
       })
       setSelectedDayId(created.id.toString())
       setNotice(`Journée du ${formatDay(created.date)} ouverte.`)
@@ -291,46 +386,99 @@ export default function StaffDashboard() {
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <h2 className="font-display text-lg font-semibold text-ink">Journée de consultation</h2>
           <ErrorMessage>{dayError}</ErrorMessage>
-          {isLoadingDays ? (
-            <Loading label="Chargement des journées…" />
+          <ErrorMessage>{clinicError}</ErrorMessage>
+          {isLoadingDays || isLoadingClinics ? (
+            <Loading label="Chargement des cabinets et journées…" />
+          ) : memberships.length === 0 ? (
+            <EmptyState title="Aucun cabinet associé">
+              Rejoignez un cabinet ou envoyez une demande d’ouverture avant de créer une journée.
+            </EmptyState>
           ) : (
-            <div className="mt-4 flex flex-wrap items-end gap-3">
-              <label className="min-w-52 flex-1 space-y-2 text-sm font-semibold text-ink">
-                Journées ouvertes ou récentes
-                <select
-                  className="form-input"
-                  value={selectedDayId}
-                  onChange={(event) => setSelectedDayId(event.target.value)}
-                  disabled={days.length === 0}
-                >
-                  {days.length === 0 && <option value="">Aucune journée</option>}
-                  {days.map((day) => (
-                    <option key={day.id} value={day.id}>
-                      {formatDay(day.date)}{day.is_open ? '' : ' · clôturée'}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <form className="flex flex-wrap items-end gap-2" onSubmit={createDay}>
-                <label className="space-y-2 text-sm font-semibold text-ink">
-                  Ouvrir une journée
-                  <input
+            <>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="block space-y-2 text-sm font-semibold text-ink">
+                  Cabinet
+                  <select
                     className="form-input"
-                    type="date"
-                    value={dayDate}
-                    onChange={(event) => setDayDate(event.target.value)}
+                    value={selectedClinicId}
+                    onChange={(event) => {
+                      setSelectedClinicId(event.target.value)
+                      setSelectedDayId('')
+                    }}
                     required
-                  />
+                  >
+                    {memberships.map((membership) => (
+                      <option key={membership.clinic} value={membership.clinic}>
+                        {membership.clinic_name} · {membership.city}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-                <button className="button-primary" type="submit" disabled={isCreatingDay}>
-                  {isCreatingDay ? 'Ouverture…' : 'Ouvrir'}
-                </button>
-              </form>
-            </div>
+                <label className="block space-y-2 text-sm font-semibold text-ink">
+                  Médecin
+                  <select
+                    className="form-input"
+                    value={selectedDoctorId}
+                    onChange={(event) => {
+                      setSelectedDoctorId(event.target.value)
+                      setSelectedDayId('')
+                    }}
+                    disabled={isLoadingDoctors || doctors.length === 0}
+                    required
+                  >
+                    {doctors.length === 0 && <option value="">Aucun médecin</option>}
+                    {doctors.map((doctor) => (
+                      <option key={doctor.doctor_id} value={doctor.doctor_id}>
+                        Dr. {doctor.name} · {doctor.specialty_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="block space-y-2 text-sm font-semibold text-ink">
+                  Journées de ce médecin
+                  <select
+                    className="form-input"
+                    value={selectedDayId}
+                    onChange={(event) => setSelectedDayId(event.target.value)}
+                    disabled={clinicDays.length === 0}
+                  >
+                    {clinicDays.length === 0 && <option value="">Aucune journée ouverte</option>}
+                    {clinicDays.map((day) => (
+                      <option key={day.id} value={day.id}>
+                        {formatDay(day.date)}{day.is_open ? '' : ' · clôturée'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <form className="flex flex-wrap items-end gap-2" onSubmit={createDay}>
+                  <label className="space-y-2 text-sm font-semibold text-ink">
+                    Ouvrir la file aujourd’hui
+                    <input
+                      className="form-input"
+                      type="date"
+                      min={currentAlgerianDate()}
+                      max={currentAlgerianDate()}
+                      value={dayDate}
+                      onChange={(event) => setDayDate(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <button
+                    className="button-primary"
+                    type="submit"
+                    disabled={isCreatingDay || isLoadingDoctors || !selectedClinicId || !selectedDoctorId}
+                  >
+                    {isCreatingDay ? 'Ouverture…' : 'Ouvrir'}
+                  </button>
+                </form>
+              </div>
+            </>
           )}
           {selectedDay && (
             <p className="mt-4 text-xs text-slate-500">
-              Journée sélectionnée : {formatDay(selectedDay.date)} · {selectedDay.is_open ? 'ouverte' : 'clôturée'}
+              Journée sélectionnée : {selectedDay.clinic_name || 'Cabinet non associé'} · Dr. {selectedDay.doctor_name || 'Médecin'} · {formatDay(selectedDay.date)} · {selectedDay.is_open ? 'ouverte' : 'clôturée'}
             </p>
           )}
         </section>
