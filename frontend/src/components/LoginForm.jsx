@@ -5,7 +5,7 @@ import { ErrorMessage } from './Feedback.jsx'
 
 export default function LoginForm() {
   const { login } = useAuth()
-  const [username, setUsername] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -15,7 +15,7 @@ export default function LoginForm() {
     setError('')
     setIsSubmitting(true)
     try {
-      await login(username.trim(), password)
+      await login(identifier.trim(), password)
     } catch (requestError) {
       setError(requestError.message || 'Connexion impossible. Réessayez.')
     } finally {
@@ -27,12 +27,12 @@ export default function LoginForm() {
     <form className="space-y-5" onSubmit={handleSubmit}>
       <ErrorMessage>{error}</ErrorMessage>
       <label className="block space-y-2 text-sm font-semibold text-ink">
-        Nom d’utilisateur
+        Adresse e-mail ou nom d’utilisateur
         <input
           className="form-input"
           autoComplete="username"
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
+          value={identifier}
+          onChange={(event) => setIdentifier(event.target.value)}
           required
         />
       </label>
@@ -51,7 +51,7 @@ export default function LoginForm() {
         {isSubmitting ? 'Connexion…' : 'Se connecter'}
       </button>
       <p className="text-center text-xs leading-5 text-slate-500">
-        Utilisez le compte de démonstration fourni par votre cabinet.
+        Connectez-vous avec votre e-mail ou votre nom d’utilisateur.
       </p>
     </form>
   )

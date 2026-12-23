@@ -16,7 +16,12 @@ class CloudinaryUnavailable(Exception):
     pass
 
 
+class InvalidProfilePhoto(Exception):
+    pass
+
+
 MAX_CLINIC_ATTACHMENT_BYTES = 5 * 1024 * 1024
+MAX_PROFILE_PHOTO_BYTES = 5 * 1024 * 1024
 
 ALLOWED_FORMATS = {
     '.pdf': ('raw', 'pdf', 'application/pdf', b'%PDF-'),
@@ -105,3 +110,74 @@ def clinic_application_attachment_url(application):
         )
     except Exception as exc:
         raise CloudinaryUnavailable('Cloudinary could not create a secure download link.') from exc
+
+
+def validate_profile_photo(uploaded_file):
+    suffix = Path(uploaded_file.name).suffix.lower()
+    expected = {
+        '.jpg': ('image/jpeg', b'\xff\xd8\xff'),
+        '.jpeg': ('image/jpeg', b'\xff\xd8\xff'),
+        '.png': ('image/png', b'\x89PNG\r\n\x1a\n'),
+        '.webp': ('image/webp', b'RIFF'),
+    }.get(suffix)
+    if expected is None:
+        raise InvalidProfilePhoto('Use a JPEG, PNG, or WebP profile photo.')
+    if uploaded_file.size < 1:
+        raise InvalidProfilePhoto('The profile photo cannot be empty.')
+    if uploaded_file.size > MAX_PROFILE_PHOTO_BYTES:
+        raise InvalidProfilePhoto('The profile photo exceeds the 5 MB size limit.')
+
+    content_type, signature = expected
+    provided_content_type = getattr(uploaded_file, 'content_type', None)
+    if provided_content_type not in (None, '', content_type, 'application/octet-stream'):
+        raise InvalidProfilePhoto('The image content type does not match its format.')
+
+    try:
+        header = uploaded_file.read(12 if suffix == '.webp' else len(signature))
+    finally:
+        uploaded_file.seek(0)
+    if not header.startswith(signature) or (suffix == '.webp' and header[8:12] != b'WEBP'):
+        raise InvalidProfilePhoto('The image content does not match its file format.')
+
+
+def upload_profile_photo(uploaded_file):
+    validate_profile_photo(uploaded_file)
+    _configure_cloudinary()
+    try:
+        result = cloudinary.uploader.upload(
+            uploaded_file,
+            resource_type='image',
+            type='upload',
+            folder='medqueue/profile-photos',
+            public_id=uuid.uuid4().hex,
+            overwrite=False,
+        )
+    except Exception as exc:
+        raise CloudinaryUnavailable('Cloudinary could not store the profile photo.') from exc
+    if not result.get('public_id'):
+        raise CloudinaryUnavailable('Cloudinary returned no profile photo identifier.')
+    return result['public_id']
+
+
+def delete_profile_photo(public_id):
+    if not public_id:
+        return
+    _configure_cloudinary()
+    try:
+        cloudinary.uploader.destroy(public_id, resource_type='image', type='upload')
+    except Exception as exc:
+        raise CloudinaryUnavailable('Cloudinary could not remove the profile photo.') from exc
+
+
+def profile_photo_url(public_id):
+    if not public_id or not settings.CLOUDINARY_CLOUD_NAME:
+        return None
+    cloudinary.config(cloud_name=settings.CLOUDINARY_CLOUD_NAME, secure=True)
+    return cloudinary.utils.cloudinary_url(
+        public_id,
+        secure=True,
+        width=256,
+        height=256,
+        crop='fill',
+        gravity='face',
+    )[0]

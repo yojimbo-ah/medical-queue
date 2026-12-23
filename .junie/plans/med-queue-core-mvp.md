@@ -12,12 +12,14 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 - Doctors can apply to open a clinic with clinic details, a written request, and supporting attachments; administrators review and approve or reject applications.
 - Doctors and secretaries can request membership in an approved clinic; clinic doctors or secretaries review requests, and doctor requests include a specialty.
 - Patients can search clinics, open a clinic, browse its approved doctors, and book with a selected doctor.
+- Patients can create their own account with an email address and password, then sign in without staff provisioning.
+- Users can manage profile details and a Cloudinary-hosted profile photo; patients may optionally share their medical conditions with the doctor assigned to a specific ticket.
 - Staff can open/manage a consultation day; patients can select a specialty and visit reason, book a ticket, and check its queue position/ETA.
 - Staff can call, start, complete, mark absent, or record a delay for tickets through the required state rules.
 - Queue estimates recalculate after absence, delay, and emergency insertion; `Urgence` is prioritized ahead of ordinary waiting tickets, `Contrôle` takes 10 minutes, and `Consultation` takes 20 minutes.
 - Generate a QR code locally for each ticket and import the normalized specialty CSV with useful row-level validation errors.
 - Store clinic application attachments in Cloudinary; Cloudinary is media storage, not the Django/React application host.
-- Simple responsive React screens, clear loading/error states, and a staff dashboard refreshed by polling.
+- Responsive React screens with separate navigation destinations, account profile/password settings, vivid but accessible motion, clear loading/error states, and a staff dashboard refreshed by polling.
 
 ### Deferred
 - CI/CD, production frontend/backend hosting, multilingual/RTL UI, WebSockets, six UML diagrams, ADR, sprint reports, public Kanban, slide outline, and defense exercises. These can be planned after the core flow is working.
@@ -29,6 +31,9 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 - Only approved clinics and active clinic doctors are discoverable for patient booking; a doctor’s specialty and clinic membership are granted only through an accepted request.
 - Only administrators can approve/reject clinic-opening applications; only active clinic doctors or secretaries can decide membership requests for their clinic.
 - Application attachments are validated, stored outside the app filesystem, and not exposed through public clinic/patient discovery responses.
+- Authenticated users can navigate between their role-appropriate screens and securely view/update their own account profile and password.
+- Users can securely update their own profile photo and personal details; medical-condition notes are private by default and visible to a ticket's assigned doctor only when the patient explicitly opts in for that ticket.
+- Public registration creates patient accounts only, validates unique email and password strength, and permits email-based login.
 
 # Technical Design
 
@@ -43,9 +48,11 @@ The repository is a Django 4.2 starter. `gl_project/settings.py` has only Django
 - Use a local QR-generation library and a Django management command for CSV import; neither requires a paid external service.
 - Model clinic applications separately from approved clinics, and clinic membership requests separately from active clinic membership; use Django admin/superuser authorization for clinic-opening decisions and clinic-scoped active staff for membership decisions.
 - Use Cloudinary only for doctor-submitted application attachments, with credentials in environment variables and private/signed access for reviewers; do not treat it as the frontend or backend host.
+- Store profile photos in Cloudinary as media; keep medical-condition notes in the private patient profile and expose them only to the assigned doctor for tickets where the patient explicitly enabled sharing.
 
 ### Data Models / API Contracts
 - `User`: Django auth user with a role; staff operations accept secretary/doctor roles and patient ticket reads are ownership-scoped.
+- Patient profile data includes date of birth, optional contact details, private medical-condition notes, and a Cloudinary profile-photo reference; each ticket records whether those notes may be shared with its assigned doctor.
 - `Specialty`: imported specialty name and average-duration metadata. `Ticket` also has a fixed visit-reason choice (`CONTROLE`, `CONSULTATION`, `URGENCE`); ETA rules use the stated 10/20-minute reason durations, while specialty duration remains catalog metadata.
 - `ConsultationDay`: assigned staff member, date, and open/closed state.
 - `Clinic`: approved clinic identity and searchable location details; clinic-scoped active doctor/secretary memberships.
@@ -53,6 +60,7 @@ The repository is a Django 4.2 starter. `gl_project/settings.py` has only Django
 - `ClinicMembershipRequest`: user, clinic, requested role, required specialty for doctors, status, and clinic staff reviewer; accepted requests create active memberships.
 - `ConsultationDay`: clinic, assigned doctor/staff, date, and open/closed state. `Ticket` must remain scoped to the selected clinic and doctor while preserving its existing queue fields/history.
 - Core routes also include clinic application submission/review, membership request/decision, patient clinic search and clinic doctor listing, and clinic/doctor-specific day booking. Views validate serializers and permissions, then delegate workflow changes to services. Invalid transitions return `409`; authentication/role/ownership failures use `401`/`403` (or non-disclosing `404` for another user’s resource).
+- Public patient registration accepts email and password; role assignment remains server-controlled, and JWT login supports registered email addresses while preserving existing username login.
 - Valid state flow: `EN_ATTENTE → APPELE → EN_CONSULTATION → TERMINE`, with `APPELE → ABSENT`; `TERMINE` and `ABSENT` are terminal. Emergencies go to the front of the waiting queue, preserving FIFO within the same priority.
 
 ### Components and File Structure
@@ -88,9 +96,12 @@ SpecialtyImport --> DjangoORM
 - Verify valid state transitions succeed, invalid jumps return `409`, patient/staff permissions are enforced, and one patient cannot read another patient’s ticket.
 - Verify CSV rows import cleanly when valid and malformed rows report actionable errors; verify QR output contains only a ticket reference.
 - Verify React loading/error states and that the staff queue refreshes through polling.
+- Verify public registration rejects duplicate/invalid emails and weak passwords, never allows self-assigned staff roles, and supports signing in with email.
+- Verify the improved booking flow supports clinic/doctor search, open-day selection, clear visit reason selection, validation, and successful ticket confirmation.
 - Verify clinic search returns only approved clinics, doctor listings include only active clinic doctors with their specialty, and booking targets the selected doctor.
 - Verify only superusers can decide clinic applications, only clinic staff can decide membership requests for their clinic, rejected/pending members cannot manage queues, and specialty is required for doctors.
 - Verify attachment type/size validation and storage behavior with Cloudinary mocked; confirm private attachment references are not exposed in public clinic results.
+- Verify profile-photo type/size validation and Cloudinary failures, account-only profile updates, future birth-date rejection, and per-ticket medical sharing/revocation; only the assigned doctor sees opted-in notes, never the secretary or another patient.
 
 # Delivery Steps
 
@@ -146,3 +157,23 @@ All API routes and queue rules have meaningful integration coverage, and the fro
 - Exercise queue ordering, state transitions, urgent placement, delays, absence, and ETA recalculation through service and API tests, fixing any confirmed defects.
 - Improve the patient and staff screens with consistent responsive layout, clear navigation, polished clinic/doctor selection and ticket status, and complete loading/empty/error/success states.
 - Run backend and frontend validation and, when local servers are available, smoke-test the key user journeys in the IDE browser.
+
+### ✓ Step 9: Add navigable account workspaces and an expressive, accessible frontend
+Patients and clinic staff can move between focused pages, manage their own account details, and use the app with smooth, reduced-motion-aware transitions.
+- Replace single-screen/tabbed navigation with role-aware route destinations for booking, tickets, staff queue, clinic access, and account settings.
+- Add authenticated profile read/update and password-change API actions with server-side validation and tests that prevent role changes and cross-account access.
+- Create a cohesive responsive workspace/navigation shell, account settings forms, lively transitions, and reduced-motion support without adding unnecessary UI dependencies.
+- Build and test the frontend/backend, then keep the local API/client servers available and the IDE Browser on the running frontend for review.
+
+### ✓ Step 10: Improve patient booking and add email self-registration
+Patients can create their own patient account and reserve a ticket through a clearer, guided clinic-to-ticket flow.
+- Add a public registration API that accepts email and password, assigns the patient role server-side, validates password strength and unique email, and supports JWT login using email.
+- Add a patient signup screen reachable from login, with loading, validation, duplicate-email, and success states.
+- Refine ticket reservation with a clearer step sequence, searchable clinic and doctor selection, day availability, visit reason explanations, and confirmation feedback.
+- Add API tests for registration/login validation and frontend/backend checks for booking and signup; keep the local preview open for review.
+
+### ✓ Step 11: Add profile details, Cloudinary photos, and optional condition sharing
+Users can manage personal account details and photos; patients control whether medical conditions are shared with the doctor assigned to each ticket.
+- Extend the authenticated profile API and settings screen with date of birth, optional contact information, and Cloudinary-backed profile-photo upload/removal.
+- Keep medical-condition notes private by default and let patients opt in per ticket when booking; only that ticket's assigned doctor may read opted-in notes.
+- Add migration, validation, authorization, mocked Cloudinary/API tests, and frontend build checks for profile updates and ticket-scoped sharing.

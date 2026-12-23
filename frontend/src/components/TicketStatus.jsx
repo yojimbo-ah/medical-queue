@@ -21,7 +21,7 @@ function formatTime(value) {
   }).format(new Date(value))
 }
 
-function TicketCard({ ticket }) {
+function TicketCard({ ticket, onChangeSharing, isUpdatingSharing }) {
   const terminal = ticket.status === 'TERMINE' || ticket.status === 'ABSENT'
   return (
     <article className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-[1fr_auto] sm:p-7">
@@ -56,6 +56,28 @@ function TicketCard({ ticket }) {
           Motif : {ticket.visit_reason === 'URGENCE' ? 'Urgence' : ticket.visit_reason === 'CONTROLE' ? 'Contrôle' : 'Consultation'}
           {ticket.delay_minutes > 0 ? ` · délai ajouté : ${ticket.delay_minutes} min` : ''}
         </p>
+        <div className="mt-4 rounded-2xl bg-paper p-4">
+          <p className="text-sm font-semibold text-ink">Partage des informations médicales</p>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            {ticket.share_medical_conditions
+              ? 'Le médecin associé à ce ticket peut consulter vos notes médicales.'
+              : 'Vos notes restent privées pour ce ticket.'}
+          </p>
+          {!terminal && (
+            <button
+              className="button-secondary mt-3"
+              type="button"
+              disabled={isUpdatingSharing}
+              onClick={() => onChangeSharing(ticket)}
+            >
+              {isUpdatingSharing
+                ? 'Mise à jour…'
+                : ticket.share_medical_conditions
+                  ? 'Ne plus partager'
+                  : 'Partager avec mon médecin'}
+            </button>
+          )}
+        </div>
       </div>
       <div className="flex flex-col items-center justify-center rounded-2xl bg-paper p-4">
         <QRCodeSVG value={ticket.public_reference} size={132} level="M" includeMargin />
@@ -69,6 +91,23 @@ export default function TicketStatus() {
   const [tickets, setTickets] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
+  const [updatingTicketId, setUpdatingTicketId] = useState(null)
+
+  async function changeMedicalSharing(ticket) {
+    setError('')
+    setUpdatingTicketId(ticket.id)
+    try {
+      const updated = await apiRequest(`tickets/${ticket.id}/medical-sharing/`, {
+        method: 'PATCH',
+        body: { share_medical_conditions: !ticket.share_medical_conditions },
+      })
+      setTickets((current) => current.map((item) => item.id === ticket.id ? updated : item))
+    } catch (requestError) {
+      setError(requestError.message || 'Impossible de modifier le partage médical.')
+    } finally {
+      setUpdatingTicketId(null)
+    }
+  }
 
   const loadTickets = useCallback(async (showLoading = false) => {
     if (showLoading) setIsLoading(true)
@@ -104,7 +143,14 @@ export default function TicketStatus() {
           Réservez une place dans la file pour suivre votre position et votre heure de passage estimée.
         </EmptyState>
       ) : (
-        tickets.map((ticket) => <TicketCard key={ticket.id} ticket={ticket} />)
+        tickets.map((ticket) => (
+          <TicketCard
+            key={ticket.id}
+            ticket={ticket}
+            onChangeSharing={changeMedicalSharing}
+            isUpdatingSharing={updatingTicketId === ticket.id}
+          />
+        ))
       )}
     </section>
   )

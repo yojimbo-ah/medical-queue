@@ -1,4 +1,5 @@
 from django.utils import timezone
+from django.db import IntegrityError
 from django.db.models import F, Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
@@ -6,13 +7,20 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIView
-from rest_framework.permissions import AllowAny
+from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.views import APIView
 
 from medqueue import services
-from medqueue.attachments import CloudinaryUnavailable, clinic_application_attachment_url
+from medqueue.attachments import (
+    CloudinaryUnavailable,
+    InvalidProfilePhoto,
+    clinic_application_attachment_url,
+    delete_profile_photo,
+    upload_profile_photo,
+)
 from medqueue.models import (
     Clinic,
     ClinicApplication,
@@ -37,12 +45,17 @@ from medqueue.serializers import (
     ClinicMembershipRequestCreateSerializer,
     ClinicMembershipRequestSerializer,
     ClinicSerializer,
+    AccountPasswordChangeSerializer,
+    AccountProfileSerializer,
     ConsultationDaySerializer,
     HealthSerializer,
     MedQueueTokenObtainPairSerializer,
     OpenConsultationDayFilterSerializer,
     OpenConsultationDaySerializer,
+    PatientRegistrationSerializer,
     PatientTicketSerializer,
+    ProfilePhotoUploadSerializer,
+    TicketMedicalSharingSerializer,
     ReviewDecisionSerializer,
     SpecialtySerializer,
     StaffClinicMembershipSerializer,
@@ -60,6 +73,97 @@ from medqueue.services import (
 
 class MedQueueTokenObtainPairView(TokenObtainPairView):
     serializer_class = MedQueueTokenObtainPairSerializer
+
+
+class PatientRegistrationView(APIView):
+    permission_classes = (AllowAny,)
+    serializer_class = PatientRegistrationSerializer
+
+    def post(self, request):
+        serializer = PatientRegistrationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            user = serializer.save()
+        except IntegrityError as exc:
+            raise ValidationError(
+                {'email': 'An account with this email address already exists.'}
+            ) from exc
+
+        refresh = MedQueueTokenObtainPairSerializer.get_token(user)
+        return Response(
+            {
+                'refresh': str(refresh),
+                'access': str(refresh.access_token),
+                'user': AccountProfileSerializer(user).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class AccountProfileView(APIView):
+    permission_classes = (IsAuthenticated,)
+    serializer_class = AccountProfileSerializer
+
+    def get(self, request):
+        return Response(AccountProfileSerializer(request.user).data)
+
+    def patch(self, request):
+        serializer = AccountProfileSerializer(
+            request.user, data=request.data, partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+
+class AccountProfilePhotoView(APIView):
+    permission_classes = (IsAuthenticated,)
+    parser_classes = (MultiPartParser, FormParser)
+    serializer_class = ProfilePhotoUploadSerializer
+
+    def post(self, request):
+        uploaded_file = request.FILES.get('photo')
+        if uploaded_file is None:
+            raise ValidationError({'photo': 'Choose a JPEG, PNG, or WebP image.'})
+        try:
+            new_public_id = upload_profile_photo(uploaded_file)
+        except InvalidProfilePhoto as exc:
+            raise ValidationError({'photo': str(exc)}) from exc
+        except CloudinaryUnavailable as exc:
+            raise AttachmentServiceUnavailable() from exc
+
+        previous_public_id = request.user.profile_photo_public_id
+        request.user.profile_photo_public_id = new_public_id
+        request.user.save(update_fields=('profile_photo_public_id',))
+        if previous_public_id:
+            try:
+                delete_profile_photo(previous_public_id)
+            except CloudinaryUnavailable:
+                pass
+        return Response(AccountProfileSerializer(request.user).data)
+
+    def delete(self, request):
+        public_id = request.user.profile_photo_public_id
+        try:
+            delete_profile_photo(public_id)
+        except CloudinaryUnavailable as exc:
+            raise AttachmentServiceUnavailable() from exc
+        request.user.profile_photo_public_id = ''
+        request.user.save(update_fields=('profile_photo_public_id',))
+        return Response(AccountProfileSerializer(request.user).data)
+
+
+class AccountPasswordChangeView(APIView):
+    permission_classes = (IsAuthenticated,)
+    serializer_class = AccountPasswordChangeSerializer
+
+    def post(self, request):
+        serializer = AccountPasswordChangeSerializer(
+            data=request.data, context={'request': request}
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class HealthView(APIView):
@@ -374,6 +478,7 @@ class PatientTicketListCreateView(ListCreateAPIView):
                 patient=request.user,
                 consultation_day_id=booking['consultation_day'].pk,
                 visit_reason=booking['visit_reason'],
+                share_medical_conditions=booking['share_medical_conditions'],
             )
         except ConsultationDayClosed as exc:
             raise TicketConflict(str(exc)) from exc
@@ -398,6 +503,25 @@ class PatientTicketDetailView(RetrieveAPIView):
         )
 
 
+class PatientTicketMedicalSharingView(APIView):
+    permission_classes = (IsPatient,)
+    serializer_class = TicketMedicalSharingSerializer
+
+    def patch(self, request, pk):
+        ticket = get_object_or_404(Ticket, pk=pk, patient=request.user)
+        if ticket.status in (Ticket.Status.TERMINE, Ticket.Status.ABSENT):
+            raise TicketConflict('Medical sharing cannot be changed for a finalized ticket.')
+        serializer = TicketMedicalSharingSerializer(
+            data=request.data, context={'request': request}
+        )
+        serializer.is_valid(raise_exception=True)
+        ticket.share_medical_conditions = serializer.validated_data[
+            'share_medical_conditions'
+        ]
+        ticket.save(update_fields=('share_medical_conditions',))
+        return Response(PatientTicketSerializer(ticket).data)
+
+
 class StaffQueueView(APIView):
     permission_classes = (IsMedQueueStaff,)
     serializer_class = StaffQueueTicketSerializer
@@ -411,7 +535,10 @@ class StaffQueueView(APIView):
         except ConsultationDay.DoesNotExist as exc:
             raise NotFound() from exc
         tickets = services.get_day_queue(consultation_day)
-        context = {'queue_positions': services.get_ticket_queue_positions(tickets)}
+        context = {
+            'queue_positions': services.get_ticket_queue_positions(tickets),
+            'requester': request.user,
+        }
         return Response(
             StaffQueueTicketSerializer(tickets, many=True, context=context).data
         )

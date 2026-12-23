@@ -4,7 +4,7 @@ import pytest
 from django.utils import timezone as django_timezone
 from rest_framework.test import APIClient
 
-from medqueue.models import Ticket, User
+from medqueue.models import ClinicMembership, Ticket, User
 
 
 @pytest.mark.django_db
@@ -170,3 +170,147 @@ def test_delay_action_validates_input_and_closed_day_rejects_booking(medqueue_cl
         },
     )
     assert closed_booking.status_code == 409
+
+
+@pytest.mark.django_db
+def test_patient_cannot_opt_in_to_sharing_without_medical_notes(medqueue_clinic):
+    clinic = medqueue_clinic
+    patient_client = APIClient()
+    patient_client.force_authenticate(clinic['patient'])
+    booking_data = {
+        'consultation_day': clinic['consultation_day'].pk,
+        'visit_reason': Ticket.VisitReason.CONSULTATION,
+        'share_medical_conditions': True,
+    }
+
+    booking = patient_client.post('/api/tickets/', booking_data, format='json')
+
+    assert booking.status_code == 400
+    assert 'share_medical_conditions' in booking.data
+    assert Ticket.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_patient_cannot_enable_sharing_without_medical_notes_after_booking(
+    medqueue_clinic,
+):
+    clinic = medqueue_clinic
+    patient_client = APIClient()
+    patient_client.force_authenticate(clinic['patient'])
+    booking = patient_client.post(
+        '/api/tickets/',
+        {
+            'consultation_day': clinic['consultation_day'].pk,
+            'visit_reason': Ticket.VisitReason.CONSULTATION,
+        },
+        format='json',
+    )
+    assert booking.status_code == 201
+
+    sharing_update = patient_client.patch(
+        f"/api/tickets/{booking.data['id']}/medical-sharing/",
+        {'share_medical_conditions': True},
+        format='json',
+    )
+
+    assert sharing_update.status_code == 400
+    assert 'share_medical_conditions' in sharing_update.data
+
+
+@pytest.mark.django_db
+def test_medical_notes_are_shared_only_with_ticket_doctor_after_patient_opt_in(
+    medqueue_clinic,
+):
+    clinic = medqueue_clinic
+    patient = clinic['patient']
+    patient.medical_conditions = 'Asthma and a medication allergy.'
+    patient.save(update_fields=('medical_conditions',))
+    patient_client = APIClient()
+    patient_client.force_authenticate(patient)
+
+    booking = patient_client.post(
+        '/api/tickets/',
+        {
+            'consultation_day': clinic['consultation_day'].pk,
+            'visit_reason': Ticket.VisitReason.CONSULTATION,
+            'share_medical_conditions': True,
+        },
+        format='json',
+    )
+    assert booking.status_code == 201
+    assert booking.data['share_medical_conditions'] is True
+    assert 'medical_conditions' not in booking.data
+
+    assigned_doctor = APIClient()
+    assigned_doctor.force_authenticate(clinic['staff'])
+    doctor_queue = assigned_doctor.get(
+        f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/"
+    )
+    assert doctor_queue.status_code == 200
+    assert doctor_queue.data[0]['shared_medical_conditions'] == patient.medical_conditions
+
+    secretary = User.objects.create_user(
+        username='queue-secretary', role=User.Role.SECRETARY, password='secretary-pass'
+    )
+    ClinicMembership.objects.create(clinic=clinic['clinic'], user=secretary)
+    secretary_client = APIClient()
+    secretary_client.force_authenticate(secretary)
+    secretary_queue = secretary_client.get(
+        f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/"
+    )
+    assert secretary_queue.status_code == 200
+    assert secretary_queue.data[0]['shared_medical_conditions'] is None
+    assert 'share_medical_conditions' not in secretary_queue.data[0]
+
+    another_doctor = User.objects.create_user(
+        username='other-clinic-doctor', role=User.Role.DOCTOR, password='doctor-pass'
+    )
+    ClinicMembership.objects.create(
+        clinic=clinic['clinic'], user=another_doctor, specialty=clinic['specialty']
+    )
+    other_doctor_client = APIClient()
+    other_doctor_client.force_authenticate(another_doctor)
+    other_doctor_queue = other_doctor_client.get(
+        f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/"
+    )
+    assert other_doctor_queue.status_code == 200
+    assert other_doctor_queue.data[0]['shared_medical_conditions'] is None
+
+    sharing_update = patient_client.patch(
+        f"/api/tickets/{booking.data['id']}/medical-sharing/",
+        {'share_medical_conditions': False},
+        format='json',
+    )
+    assert sharing_update.status_code == 200
+    assert sharing_update.data['share_medical_conditions'] is False
+    revoked_queue = assigned_doctor.get(
+        f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/"
+    )
+    assert revoked_queue.data[0]['shared_medical_conditions'] is None
+
+    another_patient = User.objects.create_user(
+        username='non-owner-patient', password='another-pass'
+    )
+    another_client = APIClient()
+    another_client.force_authenticate(another_patient)
+    denied = another_client.patch(
+        f"/api/tickets/{booking.data['id']}/medical-sharing/",
+        {'share_medical_conditions': True},
+        format='json',
+    )
+    assert denied.status_code == 404
+
+    assert patient_client.patch(
+        f"/api/tickets/{booking.data['id']}/medical-sharing/",
+        {'share_medical_conditions': True},
+        format='json',
+    ).status_code == 200
+    assert assigned_doctor.post(f"/api/tickets/{booking.data['id']}/call/").status_code == 200
+    assert assigned_doctor.post(f"/api/tickets/{booking.data['id']}/start/").status_code == 200
+    assert assigned_doctor.post(f"/api/tickets/{booking.data['id']}/complete/").status_code == 200
+    finalized_update = patient_client.patch(
+        f"/api/tickets/{booking.data['id']}/medical-sharing/",
+        {'share_medical_conditions': False},
+        format='json',
+    )
+    assert finalized_update.status_code == 409

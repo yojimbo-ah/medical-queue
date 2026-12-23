@@ -96,6 +96,13 @@ function QueueTicket({ ticket, canCall, busy, onAction }) {
         <p><span className="text-slate-500">Retard </span><strong>{ticket.delay_minutes} min</strong></p>
       </div>
 
+      {ticket.shared_medical_conditions && (
+        <section className="mt-4 rounded-2xl border border-teal/15 bg-teal/5 px-4 py-3" aria-label="Informations médicales partagées">
+          <h4 className="text-sm font-semibold text-ink">Informations médicales partagées par le patient</h4>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{ticket.shared_medical_conditions}</p>
+        </section>
+      )}
+
       {!terminal && (
         <div className="mt-5 flex flex-wrap items-center gap-2">
           {ticket.status === 'EN_ATTENTE' && canCall && (

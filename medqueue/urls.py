@@ -3,6 +3,9 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from medqueue.views import (
     AbsentTicketView,
+    AccountPasswordChangeView,
+    AccountProfileView,
+    AccountProfilePhotoView,
     CallTicketView,
     ClinicApplicationAttachmentView,
     ClinicApplicationListCreateView,
@@ -18,6 +21,8 @@ from medqueue.views import (
     MyClinicMembershipListView,
     MyClinicMembershipRequestListView,
     OpenConsultationDayListView,
+    PatientRegistrationView,
+    PatientTicketMedicalSharingView,
     PatientTicketDetailView,
     PatientTicketListCreateView,
     SpecialtyListView,
@@ -26,8 +31,16 @@ from medqueue.views import (
 )
 
 urlpatterns = [
+    path('auth/register/', PatientRegistrationView.as_view(), name='patient-register'),
     path('auth/token/', MedQueueTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('auth/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('auth/me/', AccountProfileView.as_view(), name='account-profile'),
+    path('auth/me/photo/', AccountProfilePhotoView.as_view(), name='account-profile-photo'),
+    path(
+        'auth/password/',
+        AccountPasswordChangeView.as_view(),
+        name='account-password-change',
+    ),
     path('specialties/', SpecialtyListView.as_view(), name='specialty-list'),
     path('clinics/', ClinicListView.as_view(), name='clinic-list'),
     path('clinics/mine/', MyClinicMembershipListView.as_view(), name='my-clinic-memberships'),
@@ -83,6 +96,11 @@ urlpatterns = [
     ),
     path('tickets/', PatientTicketListCreateView.as_view(), name='ticket-list-create'),
     path('tickets/<int:pk>/', PatientTicketDetailView.as_view(), name='ticket-detail'),
+    path(
+        'tickets/<int:pk>/medical-sharing/',
+        PatientTicketMedicalSharingView.as_view(),
+        name='ticket-medical-sharing',
+    ),
     path('tickets/<int:pk>/call/', CallTicketView.as_view(), name='ticket-call'),
     path('tickets/<int:pk>/start/', StartTicketView.as_view(), name='ticket-start'),
     path('tickets/<int:pk>/complete/', CompleteTicketView.as_view(), name='ticket-complete'),

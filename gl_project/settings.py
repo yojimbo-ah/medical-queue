@@ -130,8 +130,23 @@ SPECTACULAR_SETTINGS = {
 
 CORS_ALLOWED_ORIGINS = env.list(
     "CORS_ALLOWED_ORIGINS",
-    default=["http://localhost:5173", "http://127.0.0.1:5173"],
+    default=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ],
 )
+if DEBUG:
+    CORS_ALLOWED_ORIGINS = list(
+        dict.fromkeys(
+            [
+                *CORS_ALLOWED_ORIGINS,
+                "http://localhost:5174",
+                "http://127.0.0.1:5174",
+            ]
+        )
+    )
 CORS_ALLOW_CREDENTIALS = False
 
 CLOUDINARY_CLOUD_NAME = env.str('CLOUDINARY_CLOUD_NAME', default='')

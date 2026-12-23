@@ -321,7 +321,15 @@ def _lock_staff_ticket(ticket_id, staff_user):
 
 
 @transaction.atomic
-def book_ticket(*, patient, consultation_day_id, visit_reason, specialty=None, now=None):
+def book_ticket(
+    *,
+    patient,
+    consultation_day_id,
+    visit_reason,
+    specialty=None,
+    share_medical_conditions=False,
+    now=None,
+):
     now = now or timezone.now()
     consultation_day = ConsultationDay.objects.select_for_update().get(
         pk=consultation_day_id
@@ -359,6 +367,7 @@ def book_ticket(*, patient, consultation_day_id, visit_reason, specialty=None, n
         consultation_day=consultation_day,
         specialty=specialty,
         visit_reason=visit_reason,
+        share_medical_conditions=share_medical_conditions,
         daily_number=(last_number or 0) + 1,
     )
     recalculate_waiting_estimates(consultation_day, now)

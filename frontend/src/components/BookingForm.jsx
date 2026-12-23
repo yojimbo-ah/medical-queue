@@ -4,9 +4,9 @@ import { apiRequest } from '../api/client.js'
 import { EmptyState, ErrorMessage, Loading } from './Feedback.jsx'
 
 const visitReasons = [
-  { value: 'CONTROLE', label: 'Contrôle', duration: '10 min' },
-  { value: 'CONSULTATION', label: 'Consultation', duration: '20 min' },
-  { value: 'URGENCE', label: 'Urgence', duration: 'Prioritaire · 20 min' },
+  { value: 'CONTROLE', label: 'Contrôle', duration: '10 min', description: 'Pour un suivi ou une visite de contrôle.' },
+  { value: 'CONSULTATION', label: 'Consultation', duration: '20 min', description: 'Pour une nouvelle consultation médicale.' },
+  { value: 'URGENCE', label: 'Urgence', duration: 'Prioritaire · 20 min', description: 'Passe avant les autres tickets en attente.' },
 ]
 
 function formatDay(value) {
@@ -14,6 +14,15 @@ function formatDay(value) {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
+    timeZone: 'Africa/Algiers',
+  })
+}
+
+function formatEstimatedTime(value) {
+  if (!value) return 'En cours de calcul'
+  return new Date(value).toLocaleTimeString('fr-DZ', {
+    hour: '2-digit',
+    minute: '2-digit',
     timeZone: 'Africa/Algiers',
   })
 }
@@ -28,11 +37,39 @@ export default function BookingForm({ onBooked }) {
   const [days, setDays] = useState([])
   const [dayId, setDayId] = useState('')
   const [reason, setReason] = useState('CONSULTATION')
+  const [shareMedicalConditions, setShareMedicalConditions] = useState(false)
+  const [hasMedicalConditions, setHasMedicalConditions] = useState(false)
+  const [isLoadingMedicalProfile, setIsLoadingMedicalProfile] = useState(true)
+  const [medicalProfileUnavailable, setMedicalProfileUnavailable] = useState(false)
   const [isLoadingClinics, setIsLoadingClinics] = useState(true)
   const [isLoadingDoctors, setIsLoadingDoctors] = useState(false)
   const [isLoadingDays, setIsLoadingDays] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [bookedTicket, setBookedTicket] = useState(null)
+  const activeStep = !clinicId ? 1 : !doctorId ? 2 : 3
+  const steps = [
+    { number: '01', label: 'Cabinet', complete: Boolean(clinicId) },
+    { number: '02', label: 'Médecin', complete: Boolean(doctorId) },
+    { number: '03', label: 'Votre visite', complete: Boolean(dayId) },
+  ]
+
+  useEffect(() => {
+    let active = true
+    apiRequest('auth/me/')
+      .then((profile) => {
+        if (active) setHasMedicalConditions(Boolean(profile.medical_conditions?.trim()))
+      })
+      .catch(() => {
+        if (active) setMedicalProfileUnavailable(true)
+      })
+      .finally(() => {
+        if (active) setIsLoadingMedicalProfile(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -126,9 +163,11 @@ export default function BookingForm({ onBooked }) {
         body: {
           consultation_day: Number(dayId),
           visit_reason: reason,
+          share_medical_conditions: shareMedicalConditions,
         },
       })
-      onBooked(ticket)
+      setBookedTicket(ticket)
+      setShareMedicalConditions(false)
     } catch (requestError) {
       setError(requestError.message || 'La réservation a échoué. Réessayez.')
     } finally {
@@ -136,22 +175,77 @@ export default function BookingForm({ onBooked }) {
     }
   }
 
+  if (bookedTicket) {
+    return (
+      <section className="booking-confirmation page-enter" role="status" aria-live="polite">
+        <span className="confirmation-check" aria-hidden="true">✓</span>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal">C’est réservé</p>
+        <h3 className="mt-2 font-display text-2xl font-semibold text-ink">Votre ticket est prêt.</h3>
+        <p className="mt-2 text-sm leading-6 text-slate-600">
+          Vous pouvez suivre votre place dans la file et consulter sa mise à jour depuis votre espace.
+        </p>
+        <div className="confirmation-details">
+          <div>
+            <span>Numéro de ticket</span>
+            <strong>#{bookedTicket.daily_number}</strong>
+          </div>
+          <div>
+            <span>Passage estimé</span>
+            <strong>{formatEstimatedTime(bookedTicket.estimated_start_at)}</strong>
+          </div>
+          <div>
+            <span>Position dans la file</span>
+            <strong>{bookedTicket.queue_position || '—'}</strong>
+          </div>
+        </div>
+        <button className="button-primary mt-6 w-full" type="button" onClick={() => onBooked(bookedTicket)}>
+          Voir mon ticket
+        </button>
+        <button className="button-secondary mt-3 w-full" type="button" onClick={() => setBookedTicket(null)}>
+          Réserver une autre visite
+        </button>
+      </section>
+    )
+  }
+
   return (
-    <form className="space-y-5" onSubmit={handleSubmit}>
+    <form className="space-y-6" onSubmit={handleSubmit}>
       <ErrorMessage>{error}</ErrorMessage>
-      <label className="block space-y-2 text-sm font-semibold text-ink">
-        Rechercher un cabinet
-        <input
-          className="form-input"
-          type="search"
-          value={clinicSearch}
-          onChange={(event) => {
-            setClinicSearch(event.target.value)
-            setClinicId('')
-          }}
-          placeholder="Nom du cabinet, ville ou adresse"
-        />
-      </label>
+      <div className="booking-progress" role="list" aria-label="Étapes de réservation">
+        {steps.map((step, index) => (
+          <div
+            className={`booking-progress-step ${activeStep === index + 1 ? 'booking-progress-active' : ''} ${step.complete ? 'booking-progress-complete' : ''}`}
+            key={step.number}
+            role="listitem"
+            aria-current={activeStep === index + 1 ? 'step' : undefined}
+          >
+            <span>{step.complete ? '✓' : step.number}</span>
+            <strong>{step.label}</strong>
+          </div>
+        ))}
+      </div>
+
+      <section className="booking-step-section" aria-labelledby="booking-clinic-heading">
+        <div className="booking-step-heading">
+          <span>01</span>
+          <div>
+            <h3 id="booking-clinic-heading">Choisissez un cabinet</h3>
+            <p>Recherchez par nom, ville ou adresse.</p>
+          </div>
+        </div>
+        <label className="form-label">
+          Rechercher un cabinet
+          <input
+            className="form-input"
+            type="search"
+            value={clinicSearch}
+            onChange={(event) => {
+              setClinicSearch(event.target.value)
+              setClinicId('')
+            }}
+            placeholder="Ex. Alger, Cabinet El Amal"
+          />
+        </label>
       {isLoadingClinics ? (
         <Loading label="Recherche des cabinets…" />
       ) : clinics.length === 0 ? (
@@ -163,25 +257,37 @@ export default function BookingForm({ onBooked }) {
           {clinics.map((clinic) => (
             <button
               key={clinic.id}
-              className={`rounded-2xl border p-4 text-left transition ${
+              className={`booking-choice-card ${
                 clinicId === clinic.id.toString()
-                  ? 'border-teal bg-mint ring-2 ring-teal/10'
-                  : 'border-slate-200 bg-white hover:border-teal/50'
+                  ? 'booking-choice-selected'
+                  : ''
               }`}
               type="button"
               aria-pressed={clinicId === clinic.id.toString()}
-              onClick={() => setClinicId(clinic.id.toString())}
+              onClick={() => {
+                if (clinicId !== clinic.id.toString()) setShareMedicalConditions(false)
+                setClinicId(clinic.id.toString())
+              }}
             >
               <span className="block font-semibold text-ink">{clinic.name}</span>
               <span className="mt-1 block text-sm text-slate-500">{clinic.city} · {clinic.address}</span>
+              {clinicId === clinic.id.toString() && <span className="booking-choice-check">Cabinet choisi ✓</span>}
             </button>
           ))}
         </div>
       )}
+      </section>
 
       {clinicId && (
-        <section className="space-y-4 rounded-2xl bg-paper p-4 sm:p-5">
-          <label className="block space-y-2 text-sm font-semibold text-ink">
+        <section className="booking-step-section page-enter" aria-labelledby="booking-doctor-heading">
+          <div className="booking-step-heading">
+            <span>02</span>
+            <div>
+              <h3 id="booking-doctor-heading">Trouvez votre médecin</h3>
+              <p>Les médecins affichés exercent dans le cabinet sélectionné.</p>
+            </div>
+          </div>
+          <label className="form-label">
             Rechercher un médecin dans ce cabinet
             <input
               className="form-input"
@@ -205,17 +311,21 @@ export default function BookingForm({ onBooked }) {
               {doctors.map((doctor) => (
                 <button
                   key={doctor.doctor_id}
-                  className={`rounded-2xl border p-4 text-left transition ${
+                  className={`booking-choice-card ${
                     doctorId === doctor.doctor_id.toString()
-                      ? 'border-teal bg-white ring-2 ring-teal/10'
-                      : 'border-slate-200 bg-white hover:border-teal/50'
+                      ? 'booking-choice-selected'
+                      : ''
                   }`}
                   type="button"
                   aria-pressed={doctorId === doctor.doctor_id.toString()}
-                  onClick={() => setDoctorId(doctor.doctor_id.toString())}
+                  onClick={() => {
+                    if (doctorId !== doctor.doctor_id.toString()) setShareMedicalConditions(false)
+                    setDoctorId(doctor.doctor_id.toString())
+                  }}
                 >
                   <span className="block font-semibold text-ink">Dr. {doctor.name}</span>
                   <span className="mt-1 block text-sm text-slate-500">{doctor.specialty_name}</span>
+                  {doctorId === doctor.doctor_id.toString() && <span className="booking-choice-check">Médecin choisi ✓</span>}
                 </button>
               ))}
             </div>
@@ -224,17 +334,34 @@ export default function BookingForm({ onBooked }) {
       )}
 
       {doctorId && (
-        isLoadingDays ? (
-          <Loading label="Chargement des disponibilités…" />
-        ) : days.length === 0 ? (
-          <EmptyState title="Aucune journée ouverte">
+        <section className="booking-step-section page-enter" aria-labelledby="booking-visit-heading">
+          <div className="booking-step-heading">
+            <span>03</span>
+            <div>
+              <h3 id="booking-visit-heading">Préparez votre visite</h3>
+              <p>Choisissez une journée et le motif de votre passage.</p>
+            </div>
+          </div>
+          {isLoadingDays ? (
+            <Loading label="Chargement des disponibilités…" />
+          ) : days.length === 0 ? (
+            <EmptyState title="Aucune journée ouverte">
             Ce médecin n’a pas encore ouvert de file pour aujourd’hui. Vous pourrez réserver dès qu’une
             journée sera disponible.
           </EmptyState>
-        ) : (
-          <label className="block space-y-2 text-sm font-semibold text-ink">
+          ) : (
+            <>
+              <label className="form-label">
             Journée de consultation
-            <select className="form-input" value={dayId} onChange={(event) => setDayId(event.target.value)} required>
+            <select
+              className="form-input"
+              value={dayId}
+              onChange={(event) => {
+                if (dayId !== event.target.value) setShareMedicalConditions(false)
+                setDayId(event.target.value)
+              }}
+              required
+            >
               {days.map((day) => (
                 <option key={day.id} value={day.id}>
                   {formatDay(day.date)}
@@ -242,37 +369,69 @@ export default function BookingForm({ onBooked }) {
               ))}
             </select>
           </label>
-        )
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-semibold text-ink">Motif de visite</legend>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {visitReasons.map((visitReason) => (
+                    <label
+                      key={visitReason.value}
+                      className={`visit-reason-card ${reason === visitReason.value ? 'visit-reason-selected' : ''}`}
+                    >
+                      <input
+                        className="sr-only"
+                        type="radio"
+                        name="visit_reason"
+                        value={visitReason.value}
+                        checked={reason === visitReason.value}
+                        onChange={() => setReason(visitReason.value)}
+                      />
+                      <span className="block font-semibold text-ink">{visitReason.label}</span>
+                      <span className="mt-1 block text-xs font-semibold text-teal">{visitReason.duration}</span>
+                      <span className="mt-2 block text-xs leading-5 text-slate-500">{visitReason.description}</span>
+                    </label>
+                  ))}
+                </div>
+                {reason === 'URGENCE' && (
+                  <p className="urgent-note">
+                    En cas d’urgence vitale, contactez immédiatement les services d’urgence locaux.
+                  </p>
+                )}
+              </fieldset>
+              {isLoadingMedicalProfile ? (
+                <p className="text-sm text-slate-500" role="status">Vérification de vos informations médicales…</p>
+              ) : hasMedicalConditions ? (
+                <label className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
+                  <input
+                    className="mt-1 h-4 w-4 accent-teal"
+                    type="checkbox"
+                    checked={shareMedicalConditions}
+                    onChange={(event) => setShareMedicalConditions(event.target.checked)}
+                  />
+                  <span>
+                    <strong className="block text-ink">Partager mes conditions médicales pour ce ticket (facultatif)</strong>
+                    <span className="mt-1 block leading-5 text-slate-500">
+                      Seul le médecin choisi pour cette visite pourra les voir. Le partage reste désactivé si vous ne cochez pas cette case.
+                    </span>
+                  </span>
+                </label>
+              ) : medicalProfileUnavailable ? (
+                <p className="rounded-2xl bg-amber-50 p-4 text-sm leading-5 text-amber-800" role="status">
+                  Impossible de vérifier vos informations médicales. Vous pouvez réserver sans les partager ; rechargez cette page pour réessayer.
+                </p>
+              ) : (
+                <p className="rounded-2xl bg-paper p-4 text-sm leading-5 text-slate-600">
+                  Le partage est facultatif. Ajoutez vos informations médicales dans les{' '}
+                  <a className="font-semibold text-teal underline" href="#/settings">paramètres du compte</a>{' '}
+                  pour pouvoir les partager avec le médecin de ce ticket.
+                </p>
+              )}
+              <button className="button-primary w-full" type="submit" disabled={isSubmitting || !dayId}>
+                {isSubmitting ? 'Réservation…' : 'Confirmer mon ticket'}
+              </button>
+            </>
+          )}
+        </section>
       )}
-      <fieldset className="space-y-3">
-        <legend className="text-sm font-semibold text-ink">Motif de visite</legend>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {visitReasons.map((visitReason) => (
-            <label
-              key={visitReason.value}
-              className={`cursor-pointer rounded-2xl border p-4 transition ${
-                reason === visitReason.value
-                  ? 'border-teal bg-mint ring-2 ring-teal/10'
-                  : 'border-slate-200 bg-white hover:border-teal/50'
-              }`}
-            >
-              <input
-                className="sr-only"
-                type="radio"
-                name="visit_reason"
-                value={visitReason.value}
-                checked={reason === visitReason.value}
-                onChange={() => setReason(visitReason.value)}
-              />
-              <span className="block font-semibold text-ink">{visitReason.label}</span>
-              <span className="mt-1 block text-xs text-slate-500">{visitReason.duration}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <button className="button-primary" type="submit" disabled={isSubmitting || !dayId}>
-        {isSubmitting ? 'Réservation…' : 'Prendre un ticket'}
-      </button>
     </form>
   )
 }

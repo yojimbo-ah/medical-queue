@@ -3,6 +3,7 @@ import uuid
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 
 
 class User(AbstractUser):
@@ -12,6 +13,19 @@ class User(AbstractUser):
         DOCTOR = 'DOCTOR', 'Médecin'
 
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.PATIENT)
+    date_of_birth = models.DateField(null=True, blank=True)
+    phone_number = models.CharField(max_length=32, blank=True)
+    medical_conditions = models.TextField(max_length=5000, blank=True)
+    profile_photo_public_id = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                Lower('email'),
+                condition=~Q(email=''),
+                name='uniq_user_email_ci_nonblank',
+            )
+        ]
 
 
 class Specialty(models.Model):
@@ -224,6 +238,7 @@ class Ticket(models.Model):
         max_length=20, choices=Status.choices, default=Status.EN_ATTENTE
     )
     delay_minutes = models.PositiveSmallIntegerField(default=0)
+    share_medical_conditions = models.BooleanField(default=False)
     estimated_start_at = models.DateTimeField(null=True, blank=True)
     called_at = models.DateTimeField(null=True, blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
