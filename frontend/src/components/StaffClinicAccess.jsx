@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { apiRequest } from '../api/client.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import { usePreferences } from '../context/PreferencesContext.jsx'
 import { EmptyState, ErrorMessage, Loading } from './Feedback.jsx'
 
 const statusLabels = {
@@ -12,6 +13,7 @@ const statusLabels = {
 
 export default function StaffClinicAccess({ role }) {
   const { accessToken } = useAuth()
+  const { t } = usePreferences()
   const [clinics, setClinics] = useState([])
   const [memberships, setMemberships] = useState([])
   const [membershipRequests, setMembershipRequests] = useState([])
@@ -257,9 +259,11 @@ export default function StaffClinicAccess({ role }) {
   return (
     <section className="space-y-5">
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal">Accès aux cabinets</p>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal">
+          {t('Accès aux cabinets')}
+        </p>
         <h2 className="mt-2 font-display text-2xl font-semibold text-ink">
-          Vos demandes et affiliations
+          {t('Vos demandes et affiliations')}
         </h2>
       </div>
       <ErrorMessage>{error}</ErrorMessage>
@@ -268,28 +272,30 @@ export default function StaffClinicAccess({ role }) {
           className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
           role="status"
         >
-          {notice}
+          {t(notice)}
         </div>
       )}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <h3 className="font-display text-lg font-semibold text-ink">Rejoindre un cabinet</h3>
+          <h3 className="font-display text-lg font-semibold text-ink">
+            {t('Rejoindre un cabinet')}
+          </h3>
           {requestableClinics.length === 0 ? (
             <p className="mt-3 text-sm leading-6 text-slate-500">
-              Aucun cabinet approuvé à rejoindre pour le moment.
+              {t('Aucun cabinet approuvé à rejoindre pour le moment.')}
             </p>
           ) : (
             <form className="mt-4 space-y-4" onSubmit={submitMembershipRequest}>
               <label className="block space-y-2 text-sm font-semibold text-ink">
-                Cabinet
+                {t('Cabinet')}
                 <select
                   className="form-input"
                   value={selectedClinicId}
                   onChange={(event) => setSelectedClinicId(event.target.value)}
                   required
                 >
-                  <option value="">Sélectionnez un cabinet</option>
+                  <option value="">{t('Sélectionnez un cabinet')}</option>
                   {requestableClinics.map((clinic) => (
                     <option key={clinic.id} value={clinic.id}>
                       {clinic.name} · {clinic.city}
@@ -299,14 +305,14 @@ export default function StaffClinicAccess({ role }) {
               </label>
               {role === 'DOCTOR' && (
                 <label className="block space-y-2 text-sm font-semibold text-ink">
-                  Votre spécialité
+                  {t('Votre spécialité')}
                   <select
                     className="form-input"
                     value={selectedSpecialtyId}
                     onChange={(event) => setSelectedSpecialtyId(event.target.value)}
                     required
                   >
-                    <option value="">Sélectionnez une spécialité</option>
+                    <option value="">{t('Sélectionnez une spécialité')}</option>
                     {specialties.map((specialty) => (
                       <option key={specialty.id} value={specialty.id}>
                         {specialty.name}
@@ -320,7 +326,7 @@ export default function StaffClinicAccess({ role }) {
                 type="submit"
                 disabled={isSubmitting || !selectedClinicId}
               >
-                {isSubmitting ? 'Envoi…' : 'Envoyer la demande'}
+                {t(isSubmitting ? 'Envoi…' : 'Envoyer la demande')}
               </button>
             </form>
           )}
@@ -328,14 +334,17 @@ export default function StaffClinicAccess({ role }) {
 
         {role === 'DOCTOR' && (
           <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <h3 className="font-display text-lg font-semibold text-ink">Ouvrir un cabinet</h3>
+            <h3 className="font-display text-lg font-semibold text-ink">
+              {t('Ouvrir un cabinet')}
+            </h3>
             <p className="mt-2 text-sm leading-6 text-slate-500">
-              Les administrateurs examineront les informations et la justification avant
-              approbation.
+              {t(
+                'Les administrateurs examineront les informations et la justification avant approbation.',
+              )}
             </p>
             <form className="mt-4 space-y-4" onSubmit={submitClinicApplication}>
               <label className="block space-y-2 text-sm font-semibold text-ink">
-                Nom du cabinet
+                {t('Nom du cabinet')}
                 <input
                   className="form-input"
                   value={clinicName}
@@ -346,7 +355,7 @@ export default function StaffClinicAccess({ role }) {
               </label>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block space-y-2 text-sm font-semibold text-ink">
-                  Adresse
+                  {t('Adresse')}
                   <input
                     className="form-input"
                     value={address}
@@ -356,7 +365,7 @@ export default function StaffClinicAccess({ role }) {
                   />
                 </label>
                 <label className="block space-y-2 text-sm font-semibold text-ink">
-                  Ville
+                  {t('Ville')}
                   <input
                     className="form-input"
                     value={city}
@@ -367,14 +376,14 @@ export default function StaffClinicAccess({ role }) {
                 </label>
               </div>
               <label className="block space-y-2 text-sm font-semibold text-ink">
-                Spécialité
+                {t('Spécialité')}
                 <select
                   className="form-input"
                   value={selectedSpecialtyId}
                   onChange={(event) => setSelectedSpecialtyId(event.target.value)}
                   required
                 >
-                  <option value="">Sélectionnez une spécialité</option>
+                  <option value="">{t('Sélectionnez une spécialité')}</option>
                   {specialties.map((specialty) => (
                     <option key={specialty.id} value={specialty.id}>
                       {specialty.name}
@@ -383,7 +392,7 @@ export default function StaffClinicAccess({ role }) {
                 </select>
               </label>
               <label className="block space-y-2 text-sm font-semibold text-ink">
-                Expliquez votre demande
+                {t('Expliquez votre demande')}
                 <textarea
                   className="form-input min-h-28"
                   value={requestText}
@@ -393,7 +402,7 @@ export default function StaffClinicAccess({ role }) {
                 />
               </label>
               <label className="block space-y-2 text-sm font-semibold text-ink">
-                Justificatif facultatif (PDF, PNG ou JPEG · 5 Mo maximum)
+                {t('Justificatif facultatif (PDF, PNG ou JPEG · 5 Mo maximum)')}
                 <input
                   className="form-input"
                   type="file"
@@ -411,7 +420,7 @@ export default function StaffClinicAccess({ role }) {
                 type="submit"
                 disabled={isSubmitting || !selectedSpecialtyId}
               >
-                {isSubmitting ? 'Envoi…' : 'Soumettre aux administrateurs'}
+                {t(isSubmitting ? 'Envoi…' : 'Soumettre aux administrateurs')}
               </button>
             </form>
           </section>
@@ -420,9 +429,13 @@ export default function StaffClinicAccess({ role }) {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <h3 className="font-display text-lg font-semibold text-ink">Mes demandes d’adhésion</h3>
+          <h3 className="font-display text-lg font-semibold text-ink">
+            {t('Mes demandes d’adhésion')}
+          </h3>
           {membershipRequests.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">Vous n’avez pas encore envoyé de demande.</p>
+            <p className="mt-3 text-sm text-slate-500">
+              {t('Vous n’avez pas encore envoyé de demande.')}
+            </p>
           ) : (
             <ul className="mt-4 space-y-3">
               {membershipRequests.map((request) => (
@@ -433,14 +446,14 @@ export default function StaffClinicAccess({ role }) {
                   <div>
                     <p className="font-semibold text-ink">{request.clinic_name}</p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {request.specialty_name || 'Secrétariat'}
+                      {request.specialty_name || t('Secrétariat')}
                     </p>
                     {request.decision_note && (
                       <p className="mt-1 text-xs text-slate-500">{request.decision_note}</p>
                     )}
                   </div>
                   <span className="status-pill bg-mint text-teal">
-                    {statusLabels[request.status]}
+                    {t(statusLabels[request.status])}
                   </span>
                 </li>
               ))}
@@ -451,10 +464,10 @@ export default function StaffClinicAccess({ role }) {
         {role === 'DOCTOR' && (
           <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <h3 className="font-display text-lg font-semibold text-ink">
-              Mes demandes d’ouverture
+              {t('Mes demandes d’ouverture')}
             </h3>
             {applications.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-500">Aucune demande envoyée.</p>
+              <p className="mt-3 text-sm text-slate-500">{t('Aucune demande envoyée.')}</p>
             ) : (
               <ul className="mt-4 space-y-3">
                 {applications.map((application) => (
@@ -468,14 +481,18 @@ export default function StaffClinicAccess({ role }) {
                         {application.city} · {application.specialty_name}
                       </p>
                       <p className="mt-1 text-xs text-slate-500">
-                        {application.has_attachment ? 'Justificatif transmis' : 'Sans justificatif'}
+                        {t(
+                          application.has_attachment
+                            ? 'Justificatif transmis'
+                            : 'Sans justificatif',
+                        )}
                       </p>
                       {application.decision_note && (
                         <p className="mt-1 text-xs text-slate-500">{application.decision_note}</p>
                       )}
                     </div>
                     <span className="status-pill bg-mint text-teal">
-                      {statusLabels[application.status]}
+                      {t(statusLabels[application.status])}
                     </span>
                   </li>
                 ))}
@@ -488,14 +505,17 @@ export default function StaffClinicAccess({ role }) {
       {memberships.length > 0 && (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div>
-            <h3 className="font-display text-lg font-semibold text-ink">Photos du cabinet</h3>
+            <h3 className="font-display text-lg font-semibold text-ink">
+              {t('Photos du cabinet')}
+            </h3>
             <p className="mt-1 text-sm leading-6 text-slate-500">
-              Choisissez une image principale et ajoutez jusqu’à 8 photos visibles par les patients.
-              JPEG, PNG ou WebP · 5 Mo maximum par image.
+              {t(
+                'Choisissez une image principale et ajoutez jusqu’à 8 photos visibles par les patients. JPEG, PNG ou WebP · 5 Mo maximum par image.',
+              )}
             </p>
           </div>
           <label className="form-label mt-4 max-w-xl">
-            Cabinet à gérer
+            {t('Cabinet à gérer')}
             <select
               className="form-input"
               value={imageClinicId}
@@ -512,23 +532,23 @@ export default function StaffClinicAccess({ role }) {
           {selectedImageClinic && (
             <div className="mt-5 grid gap-5 lg:grid-cols-2">
               <div className="rounded-2xl bg-paper p-4 sm:p-5">
-                <h4 className="font-semibold text-ink">Photo de profil du cabinet</h4>
+                <h4 className="font-semibold text-ink">{t('Photo de profil du cabinet')}</h4>
                 {selectedImageClinic.profile_photo_url ? (
                   <img
                     className="mt-3 h-40 w-full rounded-2xl object-cover"
                     src={selectedImageClinic.profile_photo_url}
-                    alt={`Photo principale de ${selectedImageClinic.name}`}
+                    alt={`${t('Photo principale de')} ${selectedImageClinic.name}`}
                   />
                 ) : (
                   <p className="mt-3 rounded-xl bg-white px-4 py-6 text-sm text-slate-500">
-                    Aucune photo principale pour le moment.
+                    {t('Aucune photo principale pour le moment.')}
                   </p>
                 )}
                 <form className="mt-4 space-y-3" onSubmit={saveClinicProfilePhoto}>
                   <label className="form-label">
                     {selectedImageClinic.profile_photo_url
-                      ? 'Remplacer la photo'
-                      : 'Ajouter une photo'}
+                      ? t('Remplacer la photo')
+                      : t('Ajouter une photo')}
                     <input
                       className="form-input"
                       type="file"
@@ -542,7 +562,7 @@ export default function StaffClinicAccess({ role }) {
                     type="submit"
                     disabled={imageBusy || !clinicProfileFile}
                   >
-                    {imageBusy ? 'Envoi…' : 'Enregistrer la photo principale'}
+                    {t(imageBusy ? 'Envoi…' : 'Enregistrer la photo principale')}
                   </button>
                 </form>
                 {selectedImageClinic.profile_photo_url && (
@@ -552,14 +572,14 @@ export default function StaffClinicAccess({ role }) {
                     disabled={imageBusy}
                     onClick={removeClinicProfilePhoto}
                   >
-                    Supprimer la photo principale
+                    {t('Supprimer la photo principale')}
                   </button>
                 )}
               </div>
 
               <div className="rounded-2xl bg-paper p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-3">
-                  <h4 className="font-semibold text-ink">Galerie du cabinet</h4>
+                  <h4 className="font-semibold text-ink">{t('Galerie du cabinet')}</h4>
                   <span className="text-xs font-semibold text-slate-500">
                     {selectedImageClinic.photos.length}/8
                   </span>
@@ -571,28 +591,28 @@ export default function StaffClinicAccess({ role }) {
                         <img
                           className="h-28 w-full rounded-xl object-cover"
                           src={photo.image_url}
-                          alt={`Photo ${index + 1} de ${selectedImageClinic.name}`}
+                          alt={`${t('Photo')} ${index + 1} ${t('de')} ${selectedImageClinic.name}`}
                         />
                         <button
                           className="absolute right-2 top-2 rounded-full bg-white/95 px-2 py-1 text-xs font-semibold text-ink shadow"
                           type="button"
-                          aria-label={`Supprimer la photo ${index + 1} de ${selectedImageClinic.name}`}
+                          aria-label={`${t('Supprimer la photo')} ${index + 1} ${t('de')} ${selectedImageClinic.name}`}
                           disabled={busyPhotoId === photo.id}
                           onClick={() => removeClinicGalleryPhoto(photo.id)}
                         >
-                          {busyPhotoId === photo.id ? '…' : 'Retirer'}
+                          {busyPhotoId === photo.id ? '…' : t('Retirer')}
                         </button>
                       </div>
                     ))}
                   </div>
                 ) : (
                   <p className="mt-3 rounded-xl bg-white px-4 py-6 text-sm text-slate-500">
-                    La galerie est vide. Ajoutez quelques photos de votre cabinet.
+                    {t('La galerie est vide. Ajoutez quelques photos de votre cabinet.')}
                   </p>
                 )}
                 <form className="mt-4 space-y-3" onSubmit={addClinicGalleryPhoto}>
                   <label className="form-label">
-                    Ajouter une photo à la galerie
+                    {t('Ajouter une photo à la galerie')}
                     <input
                       className="form-input"
                       type="file"
@@ -609,7 +629,7 @@ export default function StaffClinicAccess({ role }) {
                       imageBusy || !clinicGalleryFile || selectedImageClinic.photos.length >= 8
                     }
                   >
-                    {imageBusy ? 'Envoi…' : 'Ajouter à la galerie'}
+                    {t(imageBusy ? 'Envoi…' : 'Ajouter à la galerie')}
                   </button>
                 </form>
               </div>
@@ -620,10 +640,10 @@ export default function StaffClinicAccess({ role }) {
 
       {memberships.length > 0 && (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <h3 className="font-display text-lg font-semibold text-ink">Demandes à traiter</h3>
+          <h3 className="font-display text-lg font-semibold text-ink">{t('Demandes à traiter')}</h3>
           {incomingRequests.length === 0 ? (
             <EmptyState title="Aucune demande en attente">
-              Les nouvelles demandes d’adhésion apparaîtront ici.
+              {t('Les nouvelles demandes d’adhésion apparaîtront ici.')}
             </EmptyState>
           ) : (
             <ul className="mt-4 space-y-3">
@@ -634,10 +654,10 @@ export default function StaffClinicAccess({ role }) {
                 >
                   <div>
                     <p className="font-semibold text-ink">
-                      {request.username} · {request.role === 'DOCTOR' ? 'Médecin' : 'Secrétaire'}
+                      {request.username} · {t(request.role === 'DOCTOR' ? 'Médecin' : 'Secrétaire')}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {request.clinic_name} · {request.specialty_name || 'Sans spécialité'}
+                      {request.clinic_name} · {request.specialty_name || t('Sans spécialité')}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -647,7 +667,7 @@ export default function StaffClinicAccess({ role }) {
                       disabled={busyRequestId === request.id}
                       onClick={() => reviewMembershipRequest(request.id, 'APPROVED')}
                     >
-                      Accepter
+                      {t('Accepter')}
                     </button>
                     <button
                       className="button-secondary"
@@ -655,7 +675,7 @@ export default function StaffClinicAccess({ role }) {
                       disabled={busyRequestId === request.id}
                       onClick={() => reviewMembershipRequest(request.id, 'REJECTED')}
                     >
-                      Refuser
+                      {t('Refuser')}
                     </button>
                   </div>
                 </li>

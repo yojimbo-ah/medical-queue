@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 
 import { apiRequest } from '../api/client.js'
+import { usePreferences } from '../context/PreferencesContext.jsx'
 import { EmptyState, ErrorMessage, Loading } from './Feedback.jsx'
 
 const statusLabels = {
@@ -12,9 +13,9 @@ const statusLabels = {
   ABSENT: 'Absent',
 }
 
-function formatTime(value) {
+function formatTime(value, locale) {
   if (!value) return 'En cours de calcul'
-  return new Intl.DateTimeFormat('fr-DZ', {
+  return new Intl.DateTimeFormat(locale, {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'Africa/Algiers',
@@ -22,6 +23,7 @@ function formatTime(value) {
 }
 
 function TicketCard({ ticket, onChangeSharing, isUpdatingSharing }) {
+  const { t, locale } = usePreferences()
   const terminal = ticket.status === 'TERMINE' || ticket.status === 'ABSENT'
   return (
     <article className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-[1fr_auto] sm:p-7">
@@ -35,49 +37,53 @@ function TicketCard({ ticket, onChangeSharing, isUpdatingSharing }) {
               {ticket.specialty_name}
             </h3>
             <p className="mt-1 text-sm text-slate-500">
-              {ticket.clinic_name || 'Cabinet'}
+              {ticket.clinic_name || t('Cabinet')}
               {ticket.doctor_name ? ` · Dr. ${ticket.doctor_name}` : ''}
             </p>
           </div>
           <span
             className={`status-pill ${terminal ? 'bg-slate-100 text-slate-600' : 'bg-mint text-teal'}`}
           >
-            {statusLabels[ticket.status] || ticket.status}
+            {t(statusLabels[ticket.status] || ticket.status)}
           </span>
         </div>
         <dl className="mt-6 grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Position dans la file
+              {t('Position dans la file')}
             </dt>
             <dd className="mt-1 font-display text-2xl font-semibold text-ink">
-              {ticket.queue_position ? `#${ticket.queue_position}` : terminal ? '—' : 'Calcul…'}
+              {ticket.queue_position ? `#${ticket.queue_position}` : terminal ? '—' : t('Calcul…')}
             </dd>
           </div>
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Heure estimée
+              {t('Heure estimée')}
             </dt>
             <dd className="mt-1 font-display text-2xl font-semibold text-ink">
-              {terminal ? '—' : formatTime(ticket.estimated_start_at)}
+              {terminal ? '—' : t(formatTime(ticket.estimated_start_at, locale))}
             </dd>
           </div>
         </dl>
         <p className="mt-5 text-xs leading-5 text-slate-500">
-          Motif :{' '}
-          {ticket.visit_reason === 'URGENCE'
-            ? 'Urgence'
-            : ticket.visit_reason === 'CONTROLE'
-              ? 'Contrôle'
-              : 'Consultation'}
-          {ticket.delay_minutes > 0 ? ` · délai ajouté : ${ticket.delay_minutes} min` : ''}
+          {t('Motif')}:{' '}
+          {t(
+            ticket.visit_reason === 'URGENCE'
+              ? 'Urgence'
+              : ticket.visit_reason === 'CONTROLE'
+                ? 'Contrôle'
+                : 'Consultation',
+          )}
+          {ticket.delay_minutes > 0 ? ` · ${t('délai ajouté')} : ${ticket.delay_minutes} min` : ''}
         </p>
         <div className="mt-4 rounded-2xl bg-paper p-4">
-          <p className="text-sm font-semibold text-ink">Partage des informations médicales</p>
+          <p className="text-sm font-semibold text-ink">
+            {t('Partage des informations médicales')}
+          </p>
           <p className="mt-1 text-xs leading-5 text-slate-500">
             {ticket.share_medical_conditions
-              ? 'Le médecin associé à ce ticket peut consulter vos notes médicales.'
-              : 'Vos notes restent privées pour ce ticket.'}
+              ? t('Le médecin associé à ce ticket peut consulter vos notes médicales.')
+              : t('Vos notes restent privées pour ce ticket.')}
           </p>
           {!terminal && (
             <button
@@ -86,24 +92,29 @@ function TicketCard({ ticket, onChangeSharing, isUpdatingSharing }) {
               disabled={isUpdatingSharing}
               onClick={() => onChangeSharing(ticket)}
             >
-              {isUpdatingSharing
-                ? 'Mise à jour…'
-                : ticket.share_medical_conditions
-                  ? 'Ne plus partager'
-                  : 'Partager avec mon médecin'}
+              {t(
+                isUpdatingSharing
+                  ? 'Mise à jour…'
+                  : ticket.share_medical_conditions
+                    ? 'Ne plus partager'
+                    : 'Partager avec mon médecin',
+              )}
             </button>
           )}
         </div>
       </div>
       <div className="flex flex-col items-center justify-center rounded-2xl bg-paper p-4">
         <QRCodeSVG value={ticket.public_reference} size={132} level="M" includeMargin />
-        <span className="mt-2 text-[10px] font-medium text-slate-500">Référence du ticket</span>
+        <span className="mt-2 text-[10px] font-medium text-slate-500">
+          {t('Référence du ticket')}
+        </span>
       </div>
     </article>
   )
 }
 
 export default function TicketStatus() {
+  const { t } = usePreferences()
   const [tickets, setTickets] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
@@ -148,20 +159,23 @@ export default function TicketStatus() {
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-4">
-        <p className="text-sm text-slate-600">Actualisation automatique toutes les 15 secondes.</p>
+        <p className="text-sm text-slate-600">
+          {t('Actualisation automatique toutes les 15 secondes.')}
+        </p>
         <button
           className="button-secondary shrink-0"
           type="button"
           onClick={() => loadTickets(true)}
         >
-          Actualiser
+          {t('Actualiser')}
         </button>
       </div>
       <ErrorMessage>{error}</ErrorMessage>
       {tickets.length === 0 ? (
         <EmptyState title="Aucun ticket pour le moment">
-          Réservez une place dans la file pour suivre votre position et votre heure de passage
-          estimée.
+          {t(
+            'Réservez une place dans la file pour suivre votre position et votre heure de passage estimée.',
+          )}
         </EmptyState>
       ) : (
         tickets.map((ticket) => (

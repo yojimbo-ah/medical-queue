@@ -21,11 +21,12 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 - Store clinic application attachments in Cloudinary; Cloudinary is media storage, not the Django/React application host.
 - Let active clinic staff manage a public clinic profile image and a small gallery of clinic photos stored in Cloudinary, separate from private application attachments.
 - Responsive React screens with separate navigation destinations, account profile/password settings, vivid but accessible motion, clear loading/error states, and a staff dashboard refreshed by polling.
+- Let users switch the interface between English and French and between light and dark themes, saving preferences in the browser.
 - Ruff backend checks and Prettier frontend formatting, with unit and browser end-to-end tests run by GitHub Actions.
 - A root README with the required environment variables and practical local setup, run, test, and formatting instructions.
 
 ### Deferred
-- Production frontend/backend hosting, multilingual/RTL UI, WebSockets, six UML diagrams, ADR, sprint reports, public Kanban, slide outline, and defense exercises. These can be planned after the core flow is working.
+- Production frontend/backend hosting, Arabic/RTL UI, WebSockets, six UML diagrams, ADR, sprint reports, public Kanban, slide outline, and defense exercises. These can be planned after the core flow is working.
 
 ### Acceptance Criteria
 - Patients cannot access staff queue actions or other patients’ ticket details; staff-only actions are enforced on the server.
@@ -37,6 +38,7 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 - Only active clinic members can add, replace, or remove that clinic's profile image and gallery photos; approved clinic images are available to patient discovery, while application attachments remain private.
 - Authenticated users can navigate between their role-appropriate screens and securely view/update their own account profile and password.
 - Users can securely update their own profile photo and personal details; medical-condition notes are private by default and visible to a ticket's assigned doctor only when the patient explicitly opts in for that ticket.
+- Users can choose English or French and light or dark appearance; choices persist across reloads and apply throughout the application.
 - Public registration creates patient accounts only, validates unique email and password strength, and permits email-based login.
 - GitHub Actions runs backend unit/API tests, Ruff, frontend formatting checks/build, and browser end-to-end tests on pushes and pull requests.
 - The README provides reproducible local environment setup, database migration, demo seeding, app startup, and test commands.
@@ -210,3 +212,10 @@ Active clinic staff can maintain public clinic imagery without exposing private 
 - Add Cloudinary-backed clinic profile-image and gallery-photo management, with server-side image validation and clear upload/removal behavior.
 - Restrict clinic image management to active members of that clinic and expose approved clinic images through clinic discovery APIs.
 - Add focused API/storage tests and clinic workspace/discovery UI, then run backend and frontend checks.
+
+### ✓ Step 16: Add persisted language and appearance preferences
+Users can switch the whole interface between English/French and light/dark themes, with accessible controls and preferences preserved on reload.
+- Add a shared React preference context that loads and saves validated choices in browser storage and updates the document language/theme.
+- Localize the sign-in, patient, staff, booking, ticket, clinic-access, and account-settings screens in English and French.
+- Apply a coherent dark color scheme to all screens and form states while preserving existing light styling and reduced-motion behavior.
+- Add focused preference/localization coverage and run Prettier, frontend build, and the existing browser E2E test.

@@ -1,10 +1,12 @@
 import { useState } from 'react'
 
 import { useAuth } from '../context/AuthContext.jsx'
+import { usePreferences } from '../context/PreferencesContext.jsx'
 import { ErrorMessage } from './Feedback.jsx'
 
 export default function LoginForm() {
   const { login } = useAuth()
+  const { t } = usePreferences()
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -27,7 +29,7 @@ export default function LoginForm() {
     <form className="space-y-5" onSubmit={handleSubmit}>
       <ErrorMessage>{error}</ErrorMessage>
       <label className="block space-y-2 text-sm font-semibold text-ink">
-        Adresse e-mail ou nom d’utilisateur
+        {t('Adresse e-mail ou nom d’utilisateur')}
         <input
           className="form-input"
           autoComplete="username"
@@ -37,7 +39,7 @@ export default function LoginForm() {
         />
       </label>
       <label className="block space-y-2 text-sm font-semibold text-ink">
-        Mot de passe
+        {t('Mot de passe')}
         <input
           className="form-input"
           type="password"
@@ -48,10 +50,10 @@ export default function LoginForm() {
         />
       </label>
       <button className="button-primary w-full" type="submit" disabled={isSubmitting}>
-        {isSubmitting ? 'Connexion…' : 'Se connecter'}
+        {t(isSubmitting ? 'Connexion…' : 'Se connecter')}
       </button>
       <p className="text-center text-xs leading-5 text-slate-500">
-        Connectez-vous avec votre e-mail ou votre nom d’utilisateur.
+        {t('Connectez-vous avec votre e-mail ou votre nom d’utilisateur.')}
       </p>
     </form>
   )

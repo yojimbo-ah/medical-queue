@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react'
 import AccountSettings from './components/AccountSettings.jsx'
 import BookingForm from './components/BookingForm.jsx'
 import LoginForm from './components/LoginForm.jsx'
+import PreferencesControls from './components/PreferencesControls.jsx'
 import RegistrationForm from './components/RegistrationForm.jsx'
 import StaffClinicAccess from './components/StaffClinicAccess.jsx'
 import StaffDashboard from './components/StaffDashboard.jsx'
 import TicketStatus from './components/TicketStatus.jsx'
 import { useAuth } from './context/AuthContext.jsx'
+import { usePreferences } from './context/PreferencesContext.jsx'
 
 function BrandMark() {
   return (
@@ -22,9 +24,13 @@ function BrandMark() {
 
 function LoginPage() {
   const [isRegistering, setIsRegistering] = useState(false)
+  const { t } = usePreferences()
 
   return (
     <main className="login-page min-h-screen px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mx-auto mb-4 flex max-w-6xl justify-end">
+        <PreferencesControls />
+      </div>
       <div className="login-card mx-auto grid min-h-[min(760px,calc(100vh-5rem))] max-w-6xl overflow-hidden rounded-[2rem] bg-white shadow-soft lg:grid-cols-[1.05fr_.95fr]">
         <section className="login-hero relative flex flex-col justify-between overflow-hidden p-8 text-white sm:p-12">
           <div className="login-orb login-orb-one absolute -right-24 -top-20 h-80 w-80 rounded-full border border-white/10" />
@@ -33,37 +39,40 @@ function LoginPage() {
             <BrandMark />
             <div>
               <p className="font-display text-lg font-semibold">DZ-MedQueue</p>
-              <p className="text-xs text-white/60">Votre temps compte.</p>
+              <p className="text-xs text-white/60">{t('Votre temps compte.')}</p>
             </div>
           </div>
           <div className="relative my-16 max-w-lg">
             <p className="mb-4 text-xs font-bold uppercase tracking-[0.22em] text-teal-200">
-              La file, en toute simplicité
+              {t('La file, en toute simplicité')}
             </p>
             <h1 className="font-display text-4xl font-semibold leading-tight sm:text-5xl">
-              Moins d’attente. Plus de sérénité.
+              {t('Moins d’attente. Plus de sérénité.')}
             </h1>
             <p className="mt-5 max-w-md text-base leading-7 text-white/70">
-              Réservez votre ticket à distance et suivez votre passage au cabinet, sans attendre sur
-              place.
+              {t(
+                'Réservez votre ticket à distance et suivez votre passage au cabinet, sans attendre sur place.',
+              )}
             </p>
           </div>
           <p className="relative text-xs text-white/45">
-            Une expérience simple pour les patients et les équipes médicales.
+            {t('Une expérience simple pour les patients et les équipes médicales.')}
           </p>
         </section>
         <section className="login-form-side flex items-center px-6 py-10 sm:px-12 lg:px-14">
           <div className="mx-auto w-full max-w-sm">
             <p className="text-sm font-semibold text-teal">
-              {isRegistering ? 'Nouveau patient' : 'Bienvenue'}
+              {t(isRegistering ? 'Nouveau patient' : 'Bienvenue')}
             </p>
             <h2 className="mt-2 font-display text-3xl font-semibold text-ink">
-              {isRegistering ? 'Créez votre compte' : 'Connectez-vous'}
+              {t(isRegistering ? 'Créez votre compte' : 'Connectez-vous')}
             </h2>
             <p className="mb-8 mt-2 text-sm leading-6 text-slate-500">
-              {isRegistering
-                ? 'Inscrivez-vous avec votre e-mail et réservez directement votre visite.'
-                : 'Connectez-vous avec votre e-mail ou votre nom d’utilisateur.'}
+              {t(
+                isRegistering
+                  ? 'Inscrivez-vous avec votre e-mail et réservez directement votre visite.'
+                  : 'Connectez-vous avec votre e-mail ou votre nom d’utilisateur.',
+              )}
             </p>
             {isRegistering ? <RegistrationForm /> : <LoginForm />}
             <button
@@ -71,7 +80,7 @@ function LoginPage() {
               type="button"
               onClick={() => setIsRegistering((current) => !current)}
             >
-              {isRegistering ? 'J’ai déjà un compte' : 'Créer un compte patient'}
+              {t(isRegistering ? 'J’ai déjà un compte' : 'Créer un compte patient')}
             </button>
           </div>
         </section>
@@ -141,10 +150,11 @@ function NavigationIcon({ name }) {
 }
 
 function WorkspaceNavigation({ pages, activePage, mobile = false }) {
+  const { t } = usePreferences()
   return (
     <nav
       className={mobile ? 'mobile-navigation' : 'space-y-2'}
-      aria-label={mobile ? 'Navigation principale' : 'Pages de l’espace'}
+      aria-label={t(mobile ? 'Navigation principale' : 'Pages de l’espace')}
     >
       {pages.map((item) => (
         <a
@@ -152,10 +162,10 @@ function WorkspaceNavigation({ pages, activePage, mobile = false }) {
           className={`nav-link ${activePage === item.id ? 'nav-link-active' : ''}`}
           href={`#/${item.id}`}
           aria-current={activePage === item.id ? 'page' : undefined}
-          title={mobile ? item.label : undefined}
+          title={mobile ? t(item.label) : undefined}
         >
           <NavigationIcon name={item.icon} />
-          <span>{mobile ? item.shortLabel : item.label}</span>
+          <span>{t(mobile ? item.shortLabel : item.label)}</span>
           {!mobile && (
             <span className="nav-arrow" aria-hidden="true">
               ↗
@@ -168,20 +178,21 @@ function WorkspaceNavigation({ pages, activePage, mobile = false }) {
 }
 
 function PageHeading({ eyebrow, title, description, badge }) {
+  const { t } = usePreferences()
   return (
     <div className="page-heading page-enter mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-3xl">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal">{eyebrow}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal">{t(eyebrow)}</p>
         <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-          {title}
+          {t(title)}
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
-          {description}
+          {t(description)}
         </p>
       </div>
       {badge && (
         <span className="rounded-full border border-teal/10 bg-white/80 px-4 py-2 text-xs font-semibold text-teal shadow-sm">
-          {badge}
+          {t(badge)}
         </span>
       )}
     </div>
@@ -189,6 +200,7 @@ function PageHeading({ eyebrow, title, description, badge }) {
 }
 
 function PatientWorkspace({ page }) {
+  const { t } = usePreferences()
   if (page === 'tickets') {
     return (
       <>
@@ -231,9 +243,11 @@ function PatientWorkspace({ page }) {
               <NavigationIcon name="calendar" />
             </div>
             <div>
-              <h2 className="font-display text-xl font-semibold text-ink">Préparez votre visite</h2>
+              <h2 className="font-display text-xl font-semibold text-ink">
+                {t('Préparez votre visite')}
+              </h2>
               <p className="mt-1 text-sm leading-6 text-slate-500">
-                Quelques étapes suffisent pour réserver votre passage.
+                {t('Quelques étapes suffisent pour réserver votre passage.')}
               </p>
             </div>
           </div>
@@ -249,30 +263,31 @@ function PatientWorkspace({ page }) {
               ✦
             </span>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/65">
-              Un peu de sérénité
+              {t('Un peu de sérénité')}
             </p>
             <h2 className="mt-3 font-display text-2xl font-semibold leading-tight text-white">
-              Vous avancez à votre rythme.
+              {t('Vous avancez à votre rythme.')}
             </h2>
             <p className="mt-3 text-sm leading-6 text-white/75">
-              Votre ticket vous accompagne. Consultez votre position à tout moment, sans rester dans
-              la salle d’attente.
+              {t(
+                'Votre ticket vous accompagne. Consultez votre position à tout moment, sans rester dans la salle d’attente.',
+              )}
             </p>
           </div>
           <div className="surface-card p-5">
-            <p className="text-sm font-semibold text-ink">Comment ça marche ?</p>
+            <p className="text-sm font-semibold text-ink">{t('Comment ça marche ?')}</p>
             <ol className="mt-4 space-y-3 text-sm text-slate-600">
               <li className="guide-step">
-                <span>1</span> Choisissez un cabinet
+                <span>1</span> {t('Choisissez un cabinet')}
               </li>
               <li className="guide-step">
-                <span>2</span> Trouvez votre médecin
+                <span>2</span> {t('Trouvez votre médecin')}
               </li>
               <li className="guide-step">
-                <span>3</span> Choisissez une journée et un motif
+                <span>3</span> {t('Choisissez une journée et un motif')}
               </li>
               <li className="guide-step">
-                <span>4</span> Suivez votre ticket depuis votre espace
+                <span>4</span> {t('Suivez votre ticket depuis votre espace')}
               </li>
             </ol>
           </div>
@@ -322,6 +337,7 @@ function StaffWorkspace({ role, page }) {
 
 function WorkspaceShell({ role, activePage, children }) {
   const { logout } = useAuth()
+  const { t } = usePreferences()
   const pages = role === 'PATIENT' ? patientPages : staffPages
 
   return (
@@ -331,19 +347,19 @@ function WorkspaceShell({ role, activePage, children }) {
           <BrandMark />
           <span>
             <strong>DZ-MedQueue</strong>
-            <small>Votre temps compte.</small>
+            <small>{t('Votre temps compte.')}</small>
           </span>
         </a>
-        <div className="sidebar-caption">MENU PRINCIPAL</div>
+        <div className="sidebar-caption">{t('MENU PRINCIPAL')}</div>
         <WorkspaceNavigation pages={pages} activePage={activePage} />
         <div className="sidebar-note">
           <span className="online-dot" aria-hidden="true" />
           <div>
-            <strong>Votre espace est prêt</strong>
-            <p>Vos informations restent protégées.</p>
+            <strong>{t('Votre espace est prêt')}</strong>
+            <p>{t('Vos informations restent protégées.')}</p>
           </div>
         </div>
-        <div className="sidebar-footer">Une expérience plus humaine, chaque jour.</div>
+        <div className="sidebar-footer">{t('Une expérience plus humaine, chaque jour.')}</div>
       </aside>
 
       <div className="workspace-main">
@@ -353,22 +369,22 @@ function WorkspaceShell({ role, activePage, children }) {
             <span>DZ-MedQueue</span>
           </div>
           <div className="topbar-context">
-            <span className="topbar-dot" /> Espace{' '}
-            {role === 'PATIENT' ? 'patient' : role === 'DOCTOR' ? 'médecin' : 'secrétariat'}
+            <span className="topbar-dot" /> {t('Espace')}{' '}
+            {t(role === 'PATIENT' ? 'patient' : role === 'DOCTOR' ? 'médecin' : 'secrétariat')}
           </div>
           <div className="topbar-actions">
             <a
               className="profile-shortcut"
               href="#/settings"
-              aria-label="Ouvrir les paramètres du compte"
+              aria-label={t('Ouvrir les paramètres du compte')}
             >
               <span className="profile-shortcut-avatar">
                 {role === 'PATIENT' ? 'P' : role === 'DOCTOR' ? 'M' : 'S'}
               </span>
-              <span className="profile-shortcut-label">Mon compte</span>
+              <span className="profile-shortcut-label">{t('Mon compte')}</span>
             </a>
             <button className="logout-button" type="button" onClick={logout}>
-              Déconnexion
+              {t('Déconnexion')}
             </button>
           </div>
         </header>
@@ -376,7 +392,7 @@ function WorkspaceShell({ role, activePage, children }) {
           {children}
           <footer className="workspace-footer">
             <span>DZ-MedQueue</span>
-            <span>Votre temps compte. Prenez soin de vous.</span>
+            <span>{t('Votre temps compte. Prenez soin de vous.')}</span>
           </footer>
         </main>
       </div>

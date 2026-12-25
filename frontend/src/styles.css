@@ -3,9 +3,12 @@
 @tailwind utilities;
 
 :root {
+  --color-ink: #18313b;
+  --color-mint: #e5f4ef;
+  --color-paper: #f7f8f5;
   font-family: ui-sans-serif, system-ui, sans-serif;
-  color: #18313b;
-  background: #f7f8f5;
+  color: var(--color-ink);
+  background: var(--color-paper);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   scroll-behavior: smooth;
@@ -893,4 +896,250 @@ a:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.preference-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+}
+
+.preference-select {
+  display: grid;
+  gap: 0.25rem;
+  color: #61777a;
+  font-size: 0.66rem;
+  font-weight: 750;
+}
+
+.preference-select select {
+  min-height: 2.45rem;
+  border: 1px solid #dce7e3;
+  border-radius: 0.75rem;
+  background: #fff;
+  padding: 0.4rem 1.8rem 0.4rem 0.65rem;
+  color: #18313b;
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+[data-theme='dark'] {
+  --color-ink: #e5eff0;
+  --color-mint: #163d3b;
+  --color-paper: #142a30;
+  color-scheme: dark;
+}
+
+[data-theme='dark'] body {
+  color: var(--color-ink);
+  background:
+    radial-gradient(ellipse at 82% 0%, rgba(35, 108, 94, 0.2), transparent 34rem),
+    linear-gradient(135deg, #0d191e 0%, #102126 52%, #0d191e 100%);
+}
+
+[data-theme='dark'] .login-page {
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(35, 108, 94, 0.22), transparent 28rem),
+    radial-gradient(ellipse at 88% 82%, rgba(8, 126, 128, 0.18), transparent 30rem), #0d191e;
+}
+
+[data-theme='dark'] .login-card,
+[data-theme='dark'] .login-form-side,
+[data-theme='dark'] .surface-card {
+  border-color: #294147;
+  background: #14262c;
+}
+
+[data-theme='dark'] .login-form-side {
+  background: linear-gradient(145deg, #14262c 0%, #172d32 100%);
+}
+
+[data-theme='dark'] .workspace-topbar {
+  border-color: rgba(57, 82, 87, 0.8);
+  background: rgba(16, 33, 38, 0.9);
+}
+
+[data-theme='dark'] .workspace-sidebar {
+  border-color: #263d43;
+  background: rgba(18, 38, 44, 0.94);
+}
+
+[data-theme='dark'] .mobile-navigation {
+  border-color: #31484d;
+  background: rgba(20, 38, 44, 0.96);
+}
+
+[data-theme='dark'] .mobile-brand,
+[data-theme='dark'] .brand-lockup,
+[data-theme='dark'] .profile-shortcut {
+  color: #e2eeee;
+}
+
+[data-theme='dark'] .topbar-context,
+[data-theme='dark'] .logout-button,
+[data-theme='dark'] .nav-link,
+[data-theme='dark'] .sidebar-caption,
+[data-theme='dark'] .sidebar-footer,
+[data-theme='dark'] .brand-lockup small {
+  color: #a1b7ba;
+}
+
+[data-theme='dark'] .nav-link:hover,
+[data-theme='dark'] .nav-link-active,
+[data-theme='dark'] .profile-shortcut:hover,
+[data-theme='dark'] .logout-button:hover {
+  background: #1d3b3e;
+  color: #74d6c3;
+}
+
+[data-theme='dark'] .sidebar-note {
+  border-color: #2a4b4d;
+  background: linear-gradient(135deg, #173237, #1a3b3a);
+}
+
+[data-theme='dark'] .sidebar-note strong,
+[data-theme='dark'] .sidebar-note p,
+[data-theme='dark'] .workspace-footer,
+[data-theme='dark'] .workspace-footer span:first-child {
+  color: #a2b9ba;
+}
+
+[data-theme='dark'] .workspace-footer {
+  border-color: #294147;
+}
+
+[data-theme='dark'] .form-input,
+[data-theme='dark'] .button-secondary,
+[data-theme='dark'] .preference-select select,
+[data-theme='dark'] [class~='bg-white'],
+[data-theme='dark'] [class~='bg-white/70'],
+[data-theme='dark'] [class~='bg-white/80'],
+[data-theme='dark'] [class~='bg-white/95'] {
+  border-color: #385158;
+  background-color: #172d33;
+  color: #e5eff0;
+}
+
+[data-theme='dark'] [class~='bg-slate-50'],
+[data-theme='dark'] [class~='bg-slate-100'] {
+  background-color: #1d353b;
+}
+
+[data-theme='dark'] [class~='border-slate-200'],
+[data-theme='dark'] [class~='border-slate-300'] {
+  border-color: #354d53;
+}
+
+[data-theme='dark'] [class~='text-ink'] {
+  color: #e5eff0;
+}
+
+[data-theme='dark'] [class~='text-slate-400'],
+[data-theme='dark'] [class~='text-slate-500'],
+[data-theme='dark'] [class~='text-slate-600'],
+[data-theme='dark'] [class~='text-slate-700'] {
+  color: #a9bdc0;
+}
+
+[data-theme='dark'] [class~='text-teal'] {
+  color: #64d2bf;
+}
+
+[data-theme='dark'] [class~='bg-amber-50'] {
+  background-color: #3d3321;
+}
+
+[data-theme='dark'] [class~='text-amber-800'] {
+  color: #f0d291;
+}
+
+[data-theme='dark'] [class~='border-amber-200'] {
+  border-color: #725d31;
+}
+
+[data-theme='dark'] [class~='bg-emerald-50'] {
+  background-color: #173a30;
+}
+
+[data-theme='dark'] [class~='text-emerald-800'] {
+  color: #9de0c0;
+}
+
+[data-theme='dark'] [class~='border-emerald-200'] {
+  border-color: #28644d;
+}
+
+[data-theme='dark'] .button-secondary {
+  border-color: #385158;
+  background: #172d33;
+  color: #e5eff0;
+}
+
+[data-theme='dark'] .booking-progress,
+[data-theme='dark'] .booking-step-section,
+[data-theme='dark'] .booking-choice-card,
+[data-theme='dark'] .visit-reason-card,
+[data-theme='dark'] .confirmation-details > div {
+  border-color: #30494f;
+  background: #172d33;
+  color: #e5eff0;
+}
+
+[data-theme='dark'] .booking-progress-step > span {
+  border-color: #40595e;
+  background: #20383d;
+}
+
+[data-theme='dark'] .booking-progress-step {
+  color: #a9bdc0;
+}
+
+[data-theme='dark'] .booking-progress-active {
+  color: #70d7c3;
+}
+
+[data-theme='dark'] .booking-choice-selected,
+[data-theme='dark'] .visit-reason-selected {
+  border-color: #4dbda9;
+  background: linear-gradient(140deg, #1a4140, #183338);
+}
+
+[data-theme='dark'] .urgent-note {
+  border-left-color: #e4a06a;
+  background: #3b2b21;
+  color: #f2c39f;
+}
+
+[data-theme='dark'] .booking-confirmation {
+  border-color: #31544e;
+  background: linear-gradient(145deg, #172f32, #14262c);
+}
+
+[data-theme='dark'] .success-message {
+  border-color: #28644d;
+  background: #173a30;
+  color: #9de0c0;
+}
+
+[data-theme='dark'] .confirmation-details > div {
+  background: rgba(23, 45, 51, 0.9);
+}
+
+[data-theme='dark'] .confirmation-details strong {
+  color: #e5eff0;
+}
+
+[data-theme='dark'] .section-icon,
+[data-theme='dark'] .guide-step span {
+  background: #1d4140;
+  color: #71d5c2;
+}
+
+[data-theme='dark'] .preference-select {
+  color: #b7c8c9;
+}
+
+[data-theme='dark'] .preference-select select {
+  color-scheme: dark;
 }

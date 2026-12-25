@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 
 import { apiRequest } from '../api/client.js'
+import { usePreferences } from '../context/PreferencesContext.jsx'
 import { ErrorMessage, Loading } from './Feedback.jsx'
+import PreferencesControls from './PreferencesControls.jsx'
 
 const roleLabels = {
   PATIENT: 'Patient',
@@ -10,6 +12,7 @@ const roleLabels = {
 }
 
 export default function AccountSettings() {
+  const { t } = usePreferences()
   const [profile, setProfile] = useState(null)
   const [profileForm, setProfileForm] = useState({
     first_name: '',
@@ -163,45 +166,63 @@ export default function AccountSettings() {
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/65">
-              Votre espace personnel
+              {t('Votre espace personnel')}
             </p>
             <h2 className="mt-1 font-display text-2xl font-semibold">
               {profile?.first_name
-                ? `Bonjour ${profile.first_name}`
-                : `Bonjour ${profile?.username || ''}`}
+                ? `${t('Bonjour')} ${profile.first_name}`
+                : `${t('Bonjour')} ${profile?.username || ''}`}
             </h2>
             <p className="mt-1 text-sm text-white/70">
               @{profile?.username} <span aria-hidden="true">·</span>{' '}
-              {roleLabels[profile?.role] || 'Compte MedQueue'}
+              {t(roleLabels[profile?.role] || 'Compte MedQueue')}
             </p>
           </div>
         </div>
         <p className="mt-5 max-w-2xl text-sm leading-6 text-white/75">
-          Gardez vos coordonnées à jour et protégez votre compte. Votre rôle et votre identifiant
-          restent gérés en toute sécurité.
+          {t(
+            'Gardez vos coordonnées à jour et protégez votre compte. Votre rôle et votre identifiant restent gérés en toute sécurité.',
+          )}
         </p>
+      </section>
+
+      <section className="surface-card panel-enter flex flex-wrap items-center justify-between gap-5 p-5 sm:p-7">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">
+            {t('Préférences')}
+          </p>
+          <h3 className="mt-2 font-display text-xl font-semibold text-ink">
+            {t('Langue et apparence')}
+          </h3>
+          <p className="mt-1 text-sm text-slate-500">
+            {t('Les préférences sont enregistrées sur cet appareil.')}
+          </p>
+        </div>
+        <PreferencesControls />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="surface-card panel-enter p-5 sm:p-7">
           <div className="mb-6">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Profil</p>
-            <h3 className="mt-2 font-display text-xl font-semibold text-ink">Vos coordonnées</h3>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">{t('Profil')}</p>
+            <h3 className="mt-2 font-display text-xl font-semibold text-ink">
+              {t('Vos coordonnées')}
+            </h3>
             <p className="mt-1 text-sm text-slate-500">
-              Ces informations vous aident à garder votre compte à jour.
+              {t('Ces informations vous aident à garder votre compte à jour.')}
             </p>
           </div>
           <form className="space-y-4" onSubmit={saveProfile}>
             <ErrorMessage>{profileError}</ErrorMessage>
             {profileNotice && (
               <p className="success-message" role="status">
-                {profileNotice}
+                {t(profileNotice)}
               </p>
             )}
             <div className="rounded-2xl bg-paper p-4">
-              <p className="text-sm font-semibold text-ink">Photo de profil</p>
+              <p className="text-sm font-semibold text-ink">{t('Photo de profil')}</p>
               <p className="mt-1 text-xs leading-5 text-slate-500">
-                JPEG, PNG ou WebP · 5 Mo maximum · stockée sur Cloudinary.
+                {t('JPEG, PNG ou WebP · 5 Mo maximum · stockée sur Cloudinary.')}
               </p>
               <ErrorMessage>{photoError}</ErrorMessage>
               {photoNotice && (
@@ -215,7 +236,7 @@ export default function AccountSettings() {
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   onChange={(event) => setPhotoFile(event.target.files?.[0] || null)}
-                  aria-label="Choisir une photo de profil"
+                  aria-label={t('Choisir une photo de profil')}
                 />
                 <button
                   className="button-secondary"
@@ -223,7 +244,7 @@ export default function AccountSettings() {
                   onClick={savePhoto}
                   disabled={isSavingPhoto || !photoFile}
                 >
-                  {isSavingPhoto ? 'Envoi…' : 'Mettre à jour la photo'}
+                  {t(isSavingPhoto ? 'Envoi…' : 'Mettre à jour la photo')}
                 </button>
                 {profile?.profile_photo_url && (
                   <button
@@ -232,14 +253,14 @@ export default function AccountSettings() {
                     onClick={removePhoto}
                     disabled={isSavingPhoto}
                   >
-                    Supprimer
+                    {t('Supprimer')}
                   </button>
                 )}
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="form-label">
-                Prénom
+                {t('Prénom')}
                 <input
                   className="form-input"
                   autoComplete="given-name"
@@ -251,7 +272,7 @@ export default function AccountSettings() {
                 />
               </label>
               <label className="form-label">
-                Nom
+                {t('Nom')}
                 <input
                   className="form-input"
                   autoComplete="family-name"
@@ -264,7 +285,7 @@ export default function AccountSettings() {
               </label>
             </div>
             <label className="form-label">
-              Adresse e-mail
+              {t('Adresse e-mail')}
               <input
                 className="form-input"
                 type="email"
@@ -276,7 +297,7 @@ export default function AccountSettings() {
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="form-label">
-                Date de naissance
+                {t('Date de naissance')}
                 <input
                   className="form-input"
                   type="date"
@@ -288,7 +309,7 @@ export default function AccountSettings() {
                 />
               </label>
               <label className="form-label">
-                Téléphone (facultatif)
+                {t('Téléphone (facultatif)')}
                 <input
                   className="form-input"
                   type="tel"
@@ -303,7 +324,7 @@ export default function AccountSettings() {
             </div>
             {profile?.role === 'PATIENT' && (
               <label className="form-label">
-                Conditions médicales (facultatif)
+                {t('Conditions médicales (facultatif)')}
                 <textarea
                   className="form-input min-h-28 resize-y"
                   value={profileForm.medical_conditions}
@@ -311,16 +332,19 @@ export default function AccountSettings() {
                     setProfileForm({ ...profileForm, medical_conditions: event.target.value })
                   }
                   maxLength={5000}
-                  placeholder="Ajoutez uniquement les informations que vous souhaitez conserver dans votre profil privé."
+                  placeholder={t(
+                    'Ajoutez uniquement les informations que vous souhaitez conserver dans votre profil privé.',
+                  )}
                 />
                 <span className="block text-xs font-normal leading-5 text-slate-500">
-                  Privées par défaut. Vous choisirez séparément si elles sont partagées pour chaque
-                  ticket.
+                  {t(
+                    'Privées par défaut. Vous choisirez séparément si elles sont partagées pour chaque ticket.',
+                  )}
                 </span>
               </label>
             )}
             <label className="form-label text-slate-500">
-              Nom d’utilisateur
+              {t('Nom d’utilisateur')}
               <input
                 className="form-input bg-slate-50 text-slate-500"
                 value={profile?.username || ''}
@@ -332,30 +356,32 @@ export default function AccountSettings() {
               type="submit"
               disabled={isSavingProfile}
             >
-              {isSavingProfile ? 'Enregistrement…' : 'Enregistrer les changements'}
+              {t(isSavingProfile ? 'Enregistrement…' : 'Enregistrer les changements')}
             </button>
           </form>
         </section>
 
         <section className="surface-card panel-enter p-5 sm:p-7">
           <div className="mb-6">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Sécurité</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">
+              {t('Sécurité')}
+            </p>
             <h3 className="mt-2 font-display text-xl font-semibold text-ink">
-              Changer le mot de passe
+              {t('Changer le mot de passe')}
             </h3>
             <p className="mt-1 text-sm text-slate-500">
-              Choisissez un mot de passe long et difficile à deviner.
+              {t('Choisissez un mot de passe long et difficile à deviner.')}
             </p>
           </div>
           <form className="space-y-4" onSubmit={changePassword}>
             <ErrorMessage>{passwordError}</ErrorMessage>
             {passwordNotice && (
               <p className="success-message" role="status">
-                {passwordNotice}
+                {t(passwordNotice)}
               </p>
             )}
             <label className="form-label">
-              Mot de passe actuel
+              {t('Mot de passe actuel')}
               <input
                 className="form-input"
                 type="password"
@@ -368,7 +394,7 @@ export default function AccountSettings() {
               />
             </label>
             <label className="form-label">
-              Nouveau mot de passe
+              {t('Nouveau mot de passe')}
               <input
                 className="form-input"
                 type="password"
@@ -382,7 +408,7 @@ export default function AccountSettings() {
               />
             </label>
             <label className="form-label">
-              Confirmer le nouveau mot de passe
+              {t('Confirmer le nouveau mot de passe')}
               <input
                 className="form-input"
                 type="password"
@@ -400,7 +426,7 @@ export default function AccountSettings() {
               type="submit"
               disabled={isChangingPassword}
             >
-              {isChangingPassword ? 'Mise à jour…' : 'Mettre à jour le mot de passe'}
+              {t(isChangingPassword ? 'Mise à jour…' : 'Mettre à jour le mot de passe')}
             </button>
           </form>
         </section>

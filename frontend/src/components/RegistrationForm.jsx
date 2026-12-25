@@ -1,10 +1,12 @@
 import { useState } from 'react'
 
 import { useAuth } from '../context/AuthContext.jsx'
+import { usePreferences } from '../context/PreferencesContext.jsx'
 import { ErrorMessage } from './Feedback.jsx'
 
 export default function RegistrationForm() {
   const { register } = useAuth()
+  const { t } = usePreferences()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -15,7 +17,7 @@ export default function RegistrationForm() {
     event.preventDefault()
     setError('')
     if (password !== confirmPassword) {
-      setError('Les deux mots de passe ne correspondent pas.')
+      setError(t('Les deux mots de passe ne correspondent pas.'))
       return
     }
 
@@ -33,19 +35,19 @@ export default function RegistrationForm() {
     <form className="space-y-5" onSubmit={handleSubmit}>
       <ErrorMessage>{error}</ErrorMessage>
       <label className="form-label">
-        Adresse e-mail
+        {t('Adresse e-mail')}
         <input
           className="form-input"
           type="email"
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="vous@exemple.com"
+          placeholder={t('vous@exemple.com')}
           required
         />
       </label>
       <label className="form-label">
-        Mot de passe
+        {t('Mot de passe')}
         <input
           className="form-input"
           type="password"
@@ -56,11 +58,11 @@ export default function RegistrationForm() {
           required
         />
         <span className="block text-xs font-normal leading-5 text-slate-500">
-          Choisissez un mot de passe solide d’au moins 8 caractères.
+          {t('Choisissez un mot de passe solide d’au moins 8 caractères.')}
         </span>
       </label>
       <label className="form-label">
-        Confirmer le mot de passe
+        {t('Confirmer le mot de passe')}
         <input
           className="form-input"
           type="password"
@@ -72,10 +74,10 @@ export default function RegistrationForm() {
         />
       </label>
       <button className="button-primary w-full" type="submit" disabled={isSubmitting}>
-        {isSubmitting ? 'Création du compte…' : 'Créer mon compte patient'}
+        {t(isSubmitting ? 'Création du compte…' : 'Créer mon compte patient')}
       </button>
       <p className="text-center text-xs leading-5 text-slate-500">
-        Votre compte patient est créé directement, sans demande au cabinet.
+        {t('Votre compte patient est créé directement, sans demande au cabinet.')}
       </p>
     </form>
   )
