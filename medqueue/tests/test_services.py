@@ -1,10 +1,10 @@
-from datetime import datetime, timedelta, timezone as datetime_timezone
+from datetime import datetime, timedelta
+from datetime import timezone as datetime_timezone
 
 import pytest
 
 from medqueue import services
 from medqueue.models import Ticket
-
 
 NOW = datetime(2026, 12, 21, 9, 0, tzinfo=datetime_timezone.utc)
 
@@ -20,7 +20,9 @@ def book(clinic, reason):
 
 
 @pytest.mark.django_db
-def test_urgent_tickets_are_fifo_ahead_of_ordinary_tickets_and_etas_cascade(medqueue_clinic):
+def test_urgent_tickets_are_fifo_ahead_of_ordinary_tickets_and_etas_cascade(
+    medqueue_clinic,
+):
     clinic = medqueue_clinic
     first = book(clinic, Ticket.VisitReason.CONSULTATION)
     second = book(clinic, Ticket.VisitReason.CONTROLE)
@@ -46,15 +48,15 @@ def test_urgent_tickets_are_fifo_ahead_of_ordinary_tickets_and_etas_cascade(medq
 
 
 @pytest.mark.django_db
-def test_staff_cannot_call_an_ordinary_ticket_ahead_of_an_urgent_ticket(medqueue_clinic):
+def test_staff_cannot_call_an_ordinary_ticket_ahead_of_an_urgent_ticket(
+    medqueue_clinic,
+):
     clinic = medqueue_clinic
     ordinary = book(clinic, Ticket.VisitReason.CONSULTATION)
     urgent = book(clinic, Ticket.VisitReason.URGENCE)
 
     with pytest.raises(services.InvalidTicketTransition):
-        services.call_ticket(
-            ticket_id=ordinary.pk, staff_user=clinic['staff'], now=NOW
-        )
+        services.call_ticket(ticket_id=ordinary.pk, staff_user=clinic['staff'], now=NOW)
 
     called = services.call_ticket(
         ticket_id=urgent.pk, staff_user=clinic['staff'], now=NOW
@@ -106,7 +108,9 @@ def test_state_machine_rejects_illegal_and_terminal_ticket_changes(medqueue_clin
     ticket = book(clinic, Ticket.VisitReason.CONSULTATION)
 
     with pytest.raises(services.InvalidTicketTransition):
-        services.complete_ticket(ticket_id=ticket.pk, staff_user=clinic['staff'], now=NOW)
+        services.complete_ticket(
+            ticket_id=ticket.pk, staff_user=clinic['staff'], now=NOW
+        )
 
     services.call_ticket(ticket_id=ticket.pk, staff_user=clinic['staff'], now=NOW)
     services.start_ticket(ticket_id=ticket.pk, staff_user=clinic['staff'], now=NOW)

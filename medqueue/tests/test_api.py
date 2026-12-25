@@ -45,7 +45,9 @@ def test_staff_creates_day_assigned_to_the_authenticated_user():
     doctor = User.objects.create_user(
         username='clinic-doctor', password='doctor-pass', role=User.Role.DOCTOR
     )
-    specialty = Specialty.objects.create(name='Family medicine', average_duration_minutes=20)
+    specialty = Specialty.objects.create(
+        name='Family medicine', average_duration_minutes=20
+    )
     clinic = Clinic.objects.create(
         name='Staff Test Clinic', address='1 Main Street', city='Algiers'
     )
@@ -246,7 +248,7 @@ def test_profile_photo_upload_and_removal_use_cloudinary(monkeypatch):
 
     def fake_upload(file, **kwargs):
         uploaded.update(kwargs)
-        return {'public_id': f"{kwargs['folder']}/{kwargs['public_id']}"}
+        return {'public_id': f'{kwargs["folder"]}/{kwargs["public_id"]}'}
 
     monkeypatch.setattr(attachments.cloudinary.uploader, 'upload', fake_upload)
     monkeypatch.setattr(
@@ -254,7 +256,9 @@ def test_profile_photo_upload_and_removal_use_cloudinary(monkeypatch):
         'destroy',
         lambda public_id, **kwargs: removed.append((public_id, kwargs)),
     )
-    patient = User.objects.create_user(username='photo-patient', password='patient-pass')
+    patient = User.objects.create_user(
+        username='photo-patient', password='patient-pass'
+    )
     client = APIClient()
     client.force_authenticate(patient)
 
@@ -285,16 +289,24 @@ def test_profile_photo_upload_and_removal_use_cloudinary(monkeypatch):
 
 
 @pytest.mark.django_db
-def test_profile_photo_rejects_invalid_files_and_reports_cloudinary_failure(monkeypatch):
+def test_profile_photo_rejects_invalid_files_and_reports_cloudinary_failure(
+    monkeypatch,
+):
     from medqueue import attachments
 
-    patient = User.objects.create_user(username='photo-error-patient', password='patient-pass')
+    patient = User.objects.create_user(
+        username='photo-error-patient', password='patient-pass'
+    )
     client = APIClient()
     client.force_authenticate(patient)
 
     invalid = client.post(
         '/api/auth/me/photo/',
-        {'photo': SimpleUploadedFile('avatar.txt', b'not an image', content_type='text/plain')},
+        {
+            'photo': SimpleUploadedFile(
+                'avatar.txt', b'not an image', content_type='text/plain'
+            )
+        },
         format='multipart',
     )
     assert invalid.status_code == 400
@@ -320,7 +332,9 @@ def test_profile_photo_rejects_invalid_files_and_reports_cloudinary_failure(monk
     monkeypatch.setattr(
         attachments.cloudinary.uploader,
         'upload',
-        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError('provider unavailable')),
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            RuntimeError('provider unavailable')
+        ),
     )
     unavailable = client.post(
         '/api/auth/me/photo/',

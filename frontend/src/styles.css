@@ -76,8 +76,7 @@ a:focus-visible {
 .login-page {
   background:
     radial-gradient(ellipse at 12% 18%, rgba(161, 220, 199, 0.26), transparent 28rem),
-    radial-gradient(ellipse at 88% 82%, rgba(8, 126, 128, 0.11), transparent 30rem),
-    #f5f8f6;
+    radial-gradient(ellipse at 88% 82%, rgba(8, 126, 128, 0.11), transparent 30rem), #f5f8f6;
 }
 
 .login-card {
@@ -179,7 +178,9 @@ a:focus-visible {
   padding: 0.2rem 0.55rem 0.2rem 0.2rem;
   color: #304951;
   text-decoration: none;
-  transition: background 180ms ease, transform 180ms ease;
+  transition:
+    background 180ms ease,
+    transform 180ms ease;
 }
 
 .profile-shortcut:hover {
@@ -219,7 +220,9 @@ a:focus-visible {
   color: #64777c;
   font-size: 0.78rem;
   font-weight: 700;
-  transition: color 180ms ease, background 180ms ease;
+  transition:
+    color 180ms ease,
+    background 180ms ease;
 }
 
 .logout-button:hover {
@@ -277,7 +280,10 @@ a:focus-visible {
   font-size: 0.84rem;
   font-weight: 650;
   text-decoration: none;
-  transition: color 180ms ease, background 180ms ease, transform 180ms ease;
+  transition:
+    color 180ms ease,
+    background 180ms ease,
+    transform 180ms ease;
 }
 
 .nav-link:hover {
@@ -314,7 +320,9 @@ a:focus-visible {
   margin-left: auto;
   opacity: 0;
   transform: translate(-3px, 3px);
-  transition: opacity 180ms ease, transform 180ms ease;
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
 }
 
 .nav-link:hover .nav-arrow,
@@ -328,7 +336,10 @@ a:focus-visible {
   border-radius: 1.6rem;
   background: rgba(255, 255, 255, 0.9);
   box-shadow: 0 16px 45px rgba(24, 49, 59, 0.045);
-  transition: box-shadow 220ms ease, border-color 220ms ease, transform 220ms ease;
+  transition:
+    box-shadow 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease;
 }
 
 .surface-card:hover {
@@ -360,7 +371,10 @@ a:focus-visible {
   border-radius: 0.85rem;
   color: #819094;
   font-size: 0.7rem;
-  transition: background 200ms ease, color 200ms ease, transform 200ms ease;
+  transition:
+    background 200ms ease,
+    color 200ms ease,
+    transform 200ms ease;
 }
 
 .booking-progress-step > span {
@@ -450,7 +464,10 @@ a:focus-visible {
   background: #fff;
   padding: 1rem;
   text-align: left;
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
 }
 
 .booking-choice-card:hover {
@@ -486,7 +503,10 @@ a:focus-visible {
   border-radius: 1rem;
   background: #fff;
   padding: 0.9rem;
-  transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
+  transition:
+    border-color 180ms ease,
+    background 180ms ease,
+    transform 180ms ease;
 }
 
 .visit-reason-card:hover {
@@ -699,23 +719,46 @@ a:focus-visible {
 }
 
 @keyframes page-enter {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes panel-enter {
-  from { opacity: 0; transform: translateY(16px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes sparkle {
-  0%, 100% { opacity: 0.7; transform: translateY(0) rotate(-8deg); }
-  50% { opacity: 1; transform: translateY(-5px) rotate(10deg); }
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: translateY(0) rotate(-8deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-5px) rotate(10deg);
+  }
 }
 
 @keyframes orb-drift {
-  from { transform: translate(0, 0) rotate(-4deg); }
-  to { transform: translate(-12px, 12px) rotate(5deg); }
+  from {
+    transform: translate(0, 0) rotate(-4deg);
+  }
+  to {
+    transform: translate(-12px, 12px) rotate(5deg);
+  }
 }
 
 @media (min-width: 680px) {

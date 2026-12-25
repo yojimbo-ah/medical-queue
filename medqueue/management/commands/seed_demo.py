@@ -79,5 +79,7 @@ class Command(BaseCommand):
             day.save(update_fields=('clinic', 'doctor', 'is_open'))
 
         self.stdout.write(
-            self.style.SUCCESS('Demo users, specialties, and consultation day are ready.')
+            self.style.SUCCESS(
+                'Demo users, specialties, and consultation day are ready.'
+            )
         )

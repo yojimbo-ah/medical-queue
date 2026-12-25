@@ -4,7 +4,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('medqueue', '0005_alter_user_options_user_uniq_user_email_ci_nonblank'),
     ]

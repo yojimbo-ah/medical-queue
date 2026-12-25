@@ -58,8 +58,10 @@ function formatTime(value) {
 function actionErrorMessage(error) {
   if (error.statusCode === 403) return 'Cette action est réservée à l’équipe du cabinet.'
   if (error.statusCode === 404) return 'Ce ticket ou cette journée n’est plus disponible.'
-  if (error.statusCode === 409) return error.message || 'Le ticket a changé d’état. Actualisez la file.'
-  if (error.statusCode >= 500) return 'Le serveur a rencontré un problème. La file est conservée, réessayez.'
+  if (error.statusCode === 409)
+    return error.message || 'Le ticket a changé d’état. Actualisez la file.'
+  if (error.statusCode >= 500)
+    return 'Le serveur a rencontré un problème. La file est conservée, réessayez.'
   return error.message || 'Action impossible. Vérifiez les informations et réessayez.'
 }
 
@@ -91,15 +93,31 @@ function QueueTicket({ ticket, canCall, busy, onAction }) {
       </div>
 
       <div className="mt-5 grid gap-3 rounded-2xl bg-paper px-4 py-3 text-sm sm:grid-cols-3">
-        <p><span className="text-slate-500">Position </span><strong>#{ticket.queue_position || '—'}</strong></p>
-        <p><span className="text-slate-500">Heure estimée </span><strong>{formatTime(ticket.estimated_start_at)}</strong></p>
-        <p><span className="text-slate-500">Retard </span><strong>{ticket.delay_minutes} min</strong></p>
+        <p>
+          <span className="text-slate-500">Position </span>
+          <strong>#{ticket.queue_position || '—'}</strong>
+        </p>
+        <p>
+          <span className="text-slate-500">Heure estimée </span>
+          <strong>{formatTime(ticket.estimated_start_at)}</strong>
+        </p>
+        <p>
+          <span className="text-slate-500">Retard </span>
+          <strong>{ticket.delay_minutes} min</strong>
+        </p>
       </div>
 
       {ticket.shared_medical_conditions && (
-        <section className="mt-4 rounded-2xl border border-teal/15 bg-teal/5 px-4 py-3" aria-label="Informations médicales partagées">
-          <h4 className="text-sm font-semibold text-ink">Informations médicales partagées par le patient</h4>
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{ticket.shared_medical_conditions}</p>
+        <section
+          className="mt-4 rounded-2xl border border-teal/15 bg-teal/5 px-4 py-3"
+          aria-label="Informations médicales partagées"
+        >
+          <h4 className="text-sm font-semibold text-ink">
+            Informations médicales partagées par le patient
+          </h4>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+            {ticket.shared_medical_conditions}
+          </p>
         </section>
       )}
 
@@ -152,7 +170,9 @@ function QueueTicket({ ticket, canCall, busy, onAction }) {
               onAction('delay', ticket, Number(minutes))
             }}
           >
-            <label className="sr-only" htmlFor={`delay-${ticket.id}`}>Ajouter un délai en minutes</label>
+            <label className="sr-only" htmlFor={`delay-${ticket.id}`}>
+              Ajouter un délai en minutes
+            </label>
             <input
               className="w-20 rounded-xl border border-slate-200 px-3 py-2 text-sm"
               id={`delay-${ticket.id}`}
@@ -216,7 +236,9 @@ export default function StaffDashboard() {
   useEffect(() => {
     setSelectedDayId((current) => {
       if (current && clinicDays.some((day) => day.id.toString() === current)) return current
-      return clinicDays.find((day) => day.is_open)?.id.toString() || clinicDays[0]?.id.toString() || ''
+      return (
+        clinicDays.find((day) => day.is_open)?.id.toString() || clinicDays[0]?.id.toString() || ''
+      )
     })
   }, [clinicDays])
 
@@ -252,32 +274,35 @@ export default function StaffDashboard() {
     }
   }, [])
 
-  const loadQueue = useCallback(async (showLoading = false) => {
-    const requestId = ++queueRequestId.current
-    const day = days.find((item) => item.id.toString() === selectedDayId)
-    if (
-      !day ||
-      day.clinic?.toString() !== selectedClinicId ||
-      day.doctor?.toString() !== selectedDoctorId
-    ) {
-      setQueue([])
-      setQueueError('')
-      setIsLoadingQueue(false)
-      return
-    }
-    if (showLoading) setIsLoadingQueue(true)
-    try {
-      const result = await apiRequest(`consultation-days/${selectedDayId}/queue/`)
-      if (requestId !== queueRequestId.current) return
-      setQueue(result)
-      setQueueError('')
-    } catch (error) {
-      if (requestId !== queueRequestId.current) return
-      setQueueError(error.message || 'Impossible d’actualiser la file.')
-    } finally {
-      if (requestId === queueRequestId.current) setIsLoadingQueue(false)
-    }
-  }, [days, selectedClinicId, selectedDayId, selectedDoctorId])
+  const loadQueue = useCallback(
+    async (showLoading = false) => {
+      const requestId = ++queueRequestId.current
+      const day = days.find((item) => item.id.toString() === selectedDayId)
+      if (
+        !day ||
+        day.clinic?.toString() !== selectedClinicId ||
+        day.doctor?.toString() !== selectedDoctorId
+      ) {
+        setQueue([])
+        setQueueError('')
+        setIsLoadingQueue(false)
+        return
+      }
+      if (showLoading) setIsLoadingQueue(true)
+      try {
+        const result = await apiRequest(`consultation-days/${selectedDayId}/queue/`)
+        if (requestId !== queueRequestId.current) return
+        setQueue(result)
+        setQueueError('')
+      } catch (error) {
+        if (requestId !== queueRequestId.current) return
+        setQueueError(error.message || 'Impossible d’actualiser la file.')
+      } finally {
+        if (requestId === queueRequestId.current) setIsLoadingQueue(false)
+      }
+    },
+    [days, selectedClinicId, selectedDayId, selectedDoctorId],
+  )
 
   useEffect(() => {
     loadDays()
@@ -307,7 +332,8 @@ export default function StaffDashboard() {
         )
       })
       .catch((error) => {
-        if (active) setClinicError(error.message || 'Impossible de charger les médecins du cabinet.')
+        if (active)
+          setClinicError(error.message || 'Impossible de charger les médecins du cabinet.')
       })
       .finally(() => {
         if (active) setIsLoadingDoctors(false)
@@ -454,7 +480,8 @@ export default function StaffDashboard() {
                     {clinicDays.length === 0 && <option value="">Aucune journée ouverte</option>}
                     {clinicDays.map((day) => (
                       <option key={day.id} value={day.id}>
-                        {formatDay(day.date)}{day.is_open ? '' : ' · clôturée'}
+                        {formatDay(day.date)}
+                        {day.is_open ? '' : ' · clôturée'}
                       </option>
                     ))}
                   </select>
@@ -475,7 +502,9 @@ export default function StaffDashboard() {
                   <button
                     className="button-primary"
                     type="submit"
-                    disabled={isCreatingDay || isLoadingDoctors || !selectedClinicId || !selectedDoctorId}
+                    disabled={
+                      isCreatingDay || isLoadingDoctors || !selectedClinicId || !selectedDoctorId
+                    }
                   >
                     {isCreatingDay ? 'Ouverture…' : 'Ouvrir'}
                   </button>
@@ -485,19 +514,27 @@ export default function StaffDashboard() {
           )}
           {selectedDay && (
             <p className="mt-4 text-xs text-slate-500">
-              Journée sélectionnée : {selectedDay.clinic_name || 'Cabinet non associé'} · Dr. {selectedDay.doctor_name || 'Médecin'} · {formatDay(selectedDay.date)} · {selectedDay.is_open ? 'ouverte' : 'clôturée'}
+              Journée sélectionnée : {selectedDay.clinic_name || 'Cabinet non associé'} · Dr.{' '}
+              {selectedDay.doctor_name || 'Médecin'} · {formatDay(selectedDay.date)} ·{' '}
+              {selectedDay.is_open ? 'ouverte' : 'clôturée'}
             </p>
           )}
         </section>
 
         <section className="flex flex-col justify-center rounded-3xl bg-ink p-6 text-white">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-200">En ce moment</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-200">
+            En ce moment
+          </p>
           <p className="mt-2 font-display text-3xl font-semibold">{queue.length}</p>
-          <p className="mt-1 text-sm text-white/65">patient{queue.length === 1 ? '' : 's'} dans la file active</p>
+          <p className="mt-1 text-sm text-white/65">
+            patient{queue.length === 1 ? '' : 's'} dans la file active
+          </p>
           <div className="mt-5 border-t border-white/10 pt-4">
             <p className="text-xs text-white/55">Patient en cours</p>
             <p className="mt-1 font-semibold">
-              {activeTicket ? `#${activeTicket.daily_number} · ${activeTicket.patient_username}` : 'Aucun'}
+              {activeTicket
+                ? `#${activeTicket.daily_number} · ${activeTicket.patient_username}`
+                : 'Aucun'}
             </p>
           </div>
         </section>
@@ -507,14 +544,24 @@ export default function StaffDashboard() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-xl font-semibold text-ink">File d’attente</h2>
-            {selectedDay && <p className="mt-1 text-sm text-slate-500">{formatDay(selectedDay.date)}</p>}
+            {selectedDay && (
+              <p className="mt-1 text-sm text-slate-500">{formatDay(selectedDay.date)}</p>
+            )}
           </div>
-          <button className="button-secondary" type="button" onClick={() => loadQueue()} disabled={!selectedDayId}>
+          <button
+            className="button-secondary"
+            type="button"
+            onClick={() => loadQueue()}
+            disabled={!selectedDayId}
+          >
             Actualiser
           </button>
         </div>
         {notice && (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
+          <div
+            className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+            role="status"
+          >
             {notice}
           </div>
         )}
@@ -526,7 +573,9 @@ export default function StaffDashboard() {
             Ouvrez une journée de consultation pour commencer à gérer les tickets.
           </EmptyState>
         ) : queue.length === 0 ? (
-          <EmptyState title="La file est vide">Les nouveaux tickets apparaîtront ici automatiquement.</EmptyState>
+          <EmptyState title="La file est vide">
+            Les nouveaux tickets apparaîtront ici automatiquement.
+          </EmptyState>
         ) : (
           <div className="space-y-3">
             {queue.map((ticket) => (

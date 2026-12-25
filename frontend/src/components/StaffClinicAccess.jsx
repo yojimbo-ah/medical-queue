@@ -18,16 +18,21 @@ export default function StaffClinicAccess({ role }) {
   const [applications, setApplications] = useState([])
   const [specialties, setSpecialties] = useState([])
   const [selectedClinicId, setSelectedClinicId] = useState('')
+  const [imageClinicId, setImageClinicId] = useState('')
   const [selectedSpecialtyId, setSelectedSpecialtyId] = useState('')
   const [clinicName, setClinicName] = useState('')
   const [address, setAddress] = useState('')
   const [city, setCity] = useState('')
   const [requestText, setRequestText] = useState('')
   const [attachment, setAttachment] = useState(null)
+  const [clinicProfileFile, setClinicProfileFile] = useState(null)
+  const [clinicGalleryFile, setClinicGalleryFile] = useState(null)
   const [incomingRequests, setIncomingRequests] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [busyRequestId, setBusyRequestId] = useState(null)
+  const [imageBusy, setImageBusy] = useState(false)
+  const [busyPhotoId, setBusyPhotoId] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -45,6 +50,11 @@ export default function StaffClinicAccess({ role }) {
         ])
       setClinics(clinicData)
       setMemberships(membershipData)
+      setImageClinicId((current) =>
+        membershipData.some((membership) => membership.clinic.toString() === current)
+          ? current
+          : membershipData[0]?.clinic?.toString() || '',
+      )
       setMembershipRequests(requestData)
       setSpecialties(specialtyData)
       setApplications(applicationData)
@@ -65,9 +75,7 @@ export default function StaffClinicAccess({ role }) {
     async function loadIncomingRequests() {
       const results = await Promise.allSettled(
         memberships.map(async (membership) => {
-          const requests = await apiRequest(
-            `clinics/${membership.clinic}/membership-requests/`,
-          )
+          const requests = await apiRequest(`clinics/${membership.clinic}/membership-requests/`)
           return requests.filter((request) => request.status === 'PENDING')
         }),
       )
@@ -142,12 +150,96 @@ export default function StaffClinicAccess({ role }) {
         method: 'POST',
         body: { decision },
       })
-      setNotice(decision === 'APPROVED' ? 'La demande a été acceptée.' : 'La demande a été refusée.')
+      setNotice(
+        decision === 'APPROVED' ? 'La demande a été acceptée.' : 'La demande a été refusée.',
+      )
       await loadAccess()
     } catch (requestError) {
       setError(requestError.message || 'Impossible de traiter cette demande.')
     } finally {
       setBusyRequestId(null)
+    }
+  }
+
+  async function saveClinicProfilePhoto(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    if (!clinicProfileFile || !imageClinicId) return
+    setError('')
+    setNotice('')
+    setImageBusy(true)
+    try {
+      const body = new FormData()
+      body.append('photo', clinicProfileFile)
+      await apiRequest(`clinics/${imageClinicId}/profile-photo/`, {
+        method: 'POST',
+        body,
+      })
+      setClinicProfileFile(null)
+      setNotice('La photo principale du cabinet a été mise à jour.')
+      await loadAccess()
+      form.reset()
+    } catch (requestError) {
+      setError(requestError.message || 'Impossible de mettre à jour la photo du cabinet.')
+    } finally {
+      setImageBusy(false)
+    }
+  }
+
+  async function removeClinicProfilePhoto() {
+    if (!imageClinicId) return
+    setError('')
+    setNotice('')
+    setImageBusy(true)
+    try {
+      await apiRequest(`clinics/${imageClinicId}/profile-photo/`, { method: 'DELETE' })
+      setNotice('La photo principale du cabinet a été supprimée.')
+      await loadAccess()
+    } catch (requestError) {
+      setError(requestError.message || 'Impossible de supprimer la photo du cabinet.')
+    } finally {
+      setImageBusy(false)
+    }
+  }
+
+  async function addClinicGalleryPhoto(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    if (!clinicGalleryFile || !imageClinicId) return
+    setError('')
+    setNotice('')
+    setImageBusy(true)
+    try {
+      const body = new FormData()
+      body.append('photo', clinicGalleryFile)
+      await apiRequest(`clinics/${imageClinicId}/photos/`, {
+        method: 'POST',
+        body,
+      })
+      setClinicGalleryFile(null)
+      setNotice('La photo a été ajoutée à la galerie du cabinet.')
+      await loadAccess()
+      form.reset()
+    } catch (requestError) {
+      setError(requestError.message || 'Impossible d’ajouter cette photo à la galerie.')
+    } finally {
+      setImageBusy(false)
+    }
+  }
+
+  async function removeClinicGalleryPhoto(photoId) {
+    if (!imageClinicId) return
+    setError('')
+    setNotice('')
+    setBusyPhotoId(photoId)
+    try {
+      await apiRequest(`clinics/${imageClinicId}/photos/${photoId}/`, { method: 'DELETE' })
+      setNotice('La photo a été supprimée de la galerie.')
+      await loadAccess()
+    } catch (requestError) {
+      setError(requestError.message || 'Impossible de supprimer cette photo.')
+    } finally {
+      setBusyPhotoId(null)
     }
   }
 
@@ -158,6 +250,7 @@ export default function StaffClinicAccess({ role }) {
         (request) => request.clinic === clinic.id && request.status === 'PENDING',
       ),
   )
+  const selectedImageClinic = clinics.find((clinic) => clinic.id.toString() === imageClinicId)
 
   if (isLoading) return <Loading label="Chargement des demandes de cabinet…" />
 
@@ -171,7 +264,10 @@ export default function StaffClinicAccess({ role }) {
       </div>
       <ErrorMessage>{error}</ErrorMessage>
       {notice && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
+        <div
+          className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          role="status"
+        >
           {notice}
         </div>
       )}
@@ -195,7 +291,9 @@ export default function StaffClinicAccess({ role }) {
                 >
                   <option value="">Sélectionnez un cabinet</option>
                   {requestableClinics.map((clinic) => (
-                    <option key={clinic.id} value={clinic.id}>{clinic.name} · {clinic.city}</option>
+                    <option key={clinic.id} value={clinic.id}>
+                      {clinic.name} · {clinic.city}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -210,12 +308,18 @@ export default function StaffClinicAccess({ role }) {
                   >
                     <option value="">Sélectionnez une spécialité</option>
                     {specialties.map((specialty) => (
-                      <option key={specialty.id} value={specialty.id}>{specialty.name}</option>
+                      <option key={specialty.id} value={specialty.id}>
+                        {specialty.name}
+                      </option>
                     ))}
                   </select>
                 </label>
               )}
-              <button className="button-primary" type="submit" disabled={isSubmitting || !selectedClinicId}>
+              <button
+                className="button-primary"
+                type="submit"
+                disabled={isSubmitting || !selectedClinicId}
+              >
                 {isSubmitting ? 'Envoi…' : 'Envoyer la demande'}
               </button>
             </form>
@@ -226,35 +330,67 @@ export default function StaffClinicAccess({ role }) {
           <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <h3 className="font-display text-lg font-semibold text-ink">Ouvrir un cabinet</h3>
             <p className="mt-2 text-sm leading-6 text-slate-500">
-              Les administrateurs examineront les informations et la justification avant approbation.
+              Les administrateurs examineront les informations et la justification avant
+              approbation.
             </p>
             <form className="mt-4 space-y-4" onSubmit={submitClinicApplication}>
               <label className="block space-y-2 text-sm font-semibold text-ink">
                 Nom du cabinet
-                <input className="form-input" value={clinicName} onChange={(event) => setClinicName(event.target.value)} required maxLength={160} />
+                <input
+                  className="form-input"
+                  value={clinicName}
+                  onChange={(event) => setClinicName(event.target.value)}
+                  required
+                  maxLength={160}
+                />
               </label>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block space-y-2 text-sm font-semibold text-ink">
                   Adresse
-                  <input className="form-input" value={address} onChange={(event) => setAddress(event.target.value)} required maxLength={255} />
+                  <input
+                    className="form-input"
+                    value={address}
+                    onChange={(event) => setAddress(event.target.value)}
+                    required
+                    maxLength={255}
+                  />
                 </label>
                 <label className="block space-y-2 text-sm font-semibold text-ink">
                   Ville
-                  <input className="form-input" value={city} onChange={(event) => setCity(event.target.value)} required maxLength={120} />
+                  <input
+                    className="form-input"
+                    value={city}
+                    onChange={(event) => setCity(event.target.value)}
+                    required
+                    maxLength={120}
+                  />
                 </label>
               </div>
               <label className="block space-y-2 text-sm font-semibold text-ink">
                 Spécialité
-                <select className="form-input" value={selectedSpecialtyId} onChange={(event) => setSelectedSpecialtyId(event.target.value)} required>
+                <select
+                  className="form-input"
+                  value={selectedSpecialtyId}
+                  onChange={(event) => setSelectedSpecialtyId(event.target.value)}
+                  required
+                >
                   <option value="">Sélectionnez une spécialité</option>
                   {specialties.map((specialty) => (
-                    <option key={specialty.id} value={specialty.id}>{specialty.name}</option>
+                    <option key={specialty.id} value={specialty.id}>
+                      {specialty.name}
+                    </option>
                   ))}
                 </select>
               </label>
               <label className="block space-y-2 text-sm font-semibold text-ink">
                 Expliquez votre demande
-                <textarea className="form-input min-h-28" value={requestText} onChange={(event) => setRequestText(event.target.value)} required maxLength={5000} />
+                <textarea
+                  className="form-input min-h-28"
+                  value={requestText}
+                  onChange={(event) => setRequestText(event.target.value)}
+                  required
+                  maxLength={5000}
+                />
               </label>
               <label className="block space-y-2 text-sm font-semibold text-ink">
                 Justificatif facultatif (PDF, PNG ou JPEG · 5 Mo maximum)
@@ -264,9 +400,17 @@ export default function StaffClinicAccess({ role }) {
                   accept=".pdf,.png,.jpg,.jpeg"
                   onChange={(event) => setAttachment(event.target.files?.[0] || null)}
                 />
-                {attachment && <span className="block text-xs font-normal text-slate-500">{attachment.name}</span>}
+                {attachment && (
+                  <span className="block text-xs font-normal text-slate-500">
+                    {attachment.name}
+                  </span>
+                )}
               </label>
-              <button className="button-primary" type="submit" disabled={isSubmitting || !selectedSpecialtyId}>
+              <button
+                className="button-primary"
+                type="submit"
+                disabled={isSubmitting || !selectedSpecialtyId}
+              >
                 {isSubmitting ? 'Envoi…' : 'Soumettre aux administrateurs'}
               </button>
             </form>
@@ -282,13 +426,22 @@ export default function StaffClinicAccess({ role }) {
           ) : (
             <ul className="mt-4 space-y-3">
               {membershipRequests.map((request) => (
-                <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-paper p-4">
+                <li
+                  key={request.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-paper p-4"
+                >
                   <div>
                     <p className="font-semibold text-ink">{request.clinic_name}</p>
-                    <p className="mt-1 text-xs text-slate-500">{request.specialty_name || 'Secrétariat'}</p>
-                    {request.decision_note && <p className="mt-1 text-xs text-slate-500">{request.decision_note}</p>}
+                    <p className="mt-1 text-xs text-slate-500">
+                      {request.specialty_name || 'Secrétariat'}
+                    </p>
+                    {request.decision_note && (
+                      <p className="mt-1 text-xs text-slate-500">{request.decision_note}</p>
+                    )}
                   </div>
-                  <span className="status-pill bg-mint text-teal">{statusLabels[request.status]}</span>
+                  <span className="status-pill bg-mint text-teal">
+                    {statusLabels[request.status]}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -297,22 +450,33 @@ export default function StaffClinicAccess({ role }) {
 
         {role === 'DOCTOR' && (
           <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <h3 className="font-display text-lg font-semibold text-ink">Mes demandes d’ouverture</h3>
+            <h3 className="font-display text-lg font-semibold text-ink">
+              Mes demandes d’ouverture
+            </h3>
             {applications.length === 0 ? (
               <p className="mt-3 text-sm text-slate-500">Aucune demande envoyée.</p>
             ) : (
               <ul className="mt-4 space-y-3">
                 {applications.map((application) => (
-                  <li key={application.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-paper p-4">
+                  <li
+                    key={application.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-paper p-4"
+                  >
                     <div>
                       <p className="font-semibold text-ink">{application.clinic_name}</p>
-                      <p className="mt-1 text-xs text-slate-500">{application.city} · {application.specialty_name}</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {application.city} · {application.specialty_name}
+                      </p>
                       <p className="mt-1 text-xs text-slate-500">
                         {application.has_attachment ? 'Justificatif transmis' : 'Sans justificatif'}
                       </p>
-                      {application.decision_note && <p className="mt-1 text-xs text-slate-500">{application.decision_note}</p>}
+                      {application.decision_note && (
+                        <p className="mt-1 text-xs text-slate-500">{application.decision_note}</p>
+                      )}
                     </div>
-                    <span className="status-pill bg-mint text-teal">{statusLabels[application.status]}</span>
+                    <span className="status-pill bg-mint text-teal">
+                      {statusLabels[application.status]}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -323,22 +487,174 @@ export default function StaffClinicAccess({ role }) {
 
       {memberships.length > 0 && (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div>
+            <h3 className="font-display text-lg font-semibold text-ink">Photos du cabinet</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-500">
+              Choisissez une image principale et ajoutez jusqu’à 8 photos visibles par les patients.
+              JPEG, PNG ou WebP · 5 Mo maximum par image.
+            </p>
+          </div>
+          <label className="form-label mt-4 max-w-xl">
+            Cabinet à gérer
+            <select
+              className="form-input"
+              value={imageClinicId}
+              onChange={(event) => setImageClinicId(event.target.value)}
+            >
+              {memberships.map((membership) => (
+                <option key={membership.clinic} value={membership.clinic}>
+                  {membership.clinic_name} · {membership.city}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {selectedImageClinic && (
+            <div className="mt-5 grid gap-5 lg:grid-cols-2">
+              <div className="rounded-2xl bg-paper p-4 sm:p-5">
+                <h4 className="font-semibold text-ink">Photo de profil du cabinet</h4>
+                {selectedImageClinic.profile_photo_url ? (
+                  <img
+                    className="mt-3 h-40 w-full rounded-2xl object-cover"
+                    src={selectedImageClinic.profile_photo_url}
+                    alt={`Photo principale de ${selectedImageClinic.name}`}
+                  />
+                ) : (
+                  <p className="mt-3 rounded-xl bg-white px-4 py-6 text-sm text-slate-500">
+                    Aucune photo principale pour le moment.
+                  </p>
+                )}
+                <form className="mt-4 space-y-3" onSubmit={saveClinicProfilePhoto}>
+                  <label className="form-label">
+                    {selectedImageClinic.profile_photo_url
+                      ? 'Remplacer la photo'
+                      : 'Ajouter une photo'}
+                    <input
+                      className="form-input"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                      onChange={(event) => setClinicProfileFile(event.target.files?.[0] || null)}
+                      required
+                    />
+                  </label>
+                  <button
+                    className="button-primary"
+                    type="submit"
+                    disabled={imageBusy || !clinicProfileFile}
+                  >
+                    {imageBusy ? 'Envoi…' : 'Enregistrer la photo principale'}
+                  </button>
+                </form>
+                {selectedImageClinic.profile_photo_url && (
+                  <button
+                    className="button-secondary mt-3"
+                    type="button"
+                    disabled={imageBusy}
+                    onClick={removeClinicProfilePhoto}
+                  >
+                    Supprimer la photo principale
+                  </button>
+                )}
+              </div>
+
+              <div className="rounded-2xl bg-paper p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h4 className="font-semibold text-ink">Galerie du cabinet</h4>
+                  <span className="text-xs font-semibold text-slate-500">
+                    {selectedImageClinic.photos.length}/8
+                  </span>
+                </div>
+                {selectedImageClinic.photos.length > 0 ? (
+                  <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {selectedImageClinic.photos.map((photo, index) => (
+                      <div className="relative" key={photo.id}>
+                        <img
+                          className="h-28 w-full rounded-xl object-cover"
+                          src={photo.image_url}
+                          alt={`Photo ${index + 1} de ${selectedImageClinic.name}`}
+                        />
+                        <button
+                          className="absolute right-2 top-2 rounded-full bg-white/95 px-2 py-1 text-xs font-semibold text-ink shadow"
+                          type="button"
+                          aria-label={`Supprimer la photo ${index + 1} de ${selectedImageClinic.name}`}
+                          disabled={busyPhotoId === photo.id}
+                          onClick={() => removeClinicGalleryPhoto(photo.id)}
+                        >
+                          {busyPhotoId === photo.id ? '…' : 'Retirer'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-3 rounded-xl bg-white px-4 py-6 text-sm text-slate-500">
+                    La galerie est vide. Ajoutez quelques photos de votre cabinet.
+                  </p>
+                )}
+                <form className="mt-4 space-y-3" onSubmit={addClinicGalleryPhoto}>
+                  <label className="form-label">
+                    Ajouter une photo à la galerie
+                    <input
+                      className="form-input"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                      onChange={(event) => setClinicGalleryFile(event.target.files?.[0] || null)}
+                      disabled={selectedImageClinic.photos.length >= 8}
+                      required
+                    />
+                  </label>
+                  <button
+                    className="button-primary"
+                    type="submit"
+                    disabled={
+                      imageBusy || !clinicGalleryFile || selectedImageClinic.photos.length >= 8
+                    }
+                  >
+                    {imageBusy ? 'Envoi…' : 'Ajouter à la galerie'}
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {memberships.length > 0 && (
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <h3 className="font-display text-lg font-semibold text-ink">Demandes à traiter</h3>
           {incomingRequests.length === 0 ? (
-            <EmptyState title="Aucune demande en attente">Les nouvelles demandes d’adhésion apparaîtront ici.</EmptyState>
+            <EmptyState title="Aucune demande en attente">
+              Les nouvelles demandes d’adhésion apparaîtront ici.
+            </EmptyState>
           ) : (
             <ul className="mt-4 space-y-3">
               {incomingRequests.map((request) => (
-                <li key={request.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-paper p-4">
+                <li
+                  key={request.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-paper p-4"
+                >
                   <div>
-                    <p className="font-semibold text-ink">{request.username} · {request.role === 'DOCTOR' ? 'Médecin' : 'Secrétaire'}</p>
-                    <p className="mt-1 text-xs text-slate-500">{request.clinic_name} · {request.specialty_name || 'Sans spécialité'}</p>
+                    <p className="font-semibold text-ink">
+                      {request.username} · {request.role === 'DOCTOR' ? 'Médecin' : 'Secrétaire'}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {request.clinic_name} · {request.specialty_name || 'Sans spécialité'}
+                    </p>
                   </div>
                   <div className="flex gap-2">
-                    <button className="button-primary" type="button" disabled={busyRequestId === request.id} onClick={() => reviewMembershipRequest(request.id, 'APPROVED')}>
+                    <button
+                      className="button-primary"
+                      type="button"
+                      disabled={busyRequestId === request.id}
+                      onClick={() => reviewMembershipRequest(request.id, 'APPROVED')}
+                    >
                       Accepter
                     </button>
-                    <button className="button-secondary" type="button" disabled={busyRequestId === request.id} onClick={() => reviewMembershipRequest(request.id, 'REJECTED')}>
+                    <button
+                      className="button-secondary"
+                      type="button"
+                      disabled={busyRequestId === request.id}
+                      onClick={() => reviewMembershipRequest(request.id, 'REJECTED')}
+                    >
                       Refuser
                     </button>
                   </div>

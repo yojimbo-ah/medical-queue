@@ -39,10 +39,14 @@ class Command(BaseCommand):
         with csv_file.open(encoding='utf-8-sig', newline='') as source:
             reader = csv.DictReader(source, skipinitialspace=True)
             if reader.fieldnames is None:
-                raise CommandError('CSV is empty; expected name,average_duration_minutes headers.')
+                raise CommandError(
+                    'CSV is empty; expected name,average_duration_minutes headers.'
+                )
 
             headers = [header.strip() for header in reader.fieldnames]
-            if len(headers) != len(set(headers)) or set(headers) != set(self.required_headers):
+            if len(headers) != len(set(headers)) or set(headers) != set(
+                self.required_headers
+            ):
                 expected = ','.join(self.required_headers)
                 raise CommandError(f'CSV headers must be exactly: {expected}.')
             reader.fieldnames = headers

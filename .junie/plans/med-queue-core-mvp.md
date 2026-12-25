@@ -19,10 +19,13 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 - Queue estimates recalculate after absence, delay, and emergency insertion; `Urgence` is prioritized ahead of ordinary waiting tickets, `Contrôle` takes 10 minutes, and `Consultation` takes 20 minutes.
 - Generate a QR code locally for each ticket and import the normalized specialty CSV with useful row-level validation errors.
 - Store clinic application attachments in Cloudinary; Cloudinary is media storage, not the Django/React application host.
+- Let active clinic staff manage a public clinic profile image and a small gallery of clinic photos stored in Cloudinary, separate from private application attachments.
 - Responsive React screens with separate navigation destinations, account profile/password settings, vivid but accessible motion, clear loading/error states, and a staff dashboard refreshed by polling.
+- Ruff backend checks and Prettier frontend formatting, with unit and browser end-to-end tests run by GitHub Actions.
+- A root README with the required environment variables and practical local setup, run, test, and formatting instructions.
 
 ### Deferred
-- CI/CD, production frontend/backend hosting, multilingual/RTL UI, WebSockets, six UML diagrams, ADR, sprint reports, public Kanban, slide outline, and defense exercises. These can be planned after the core flow is working.
+- Production frontend/backend hosting, multilingual/RTL UI, WebSockets, six UML diagrams, ADR, sprint reports, public Kanban, slide outline, and defense exercises. These can be planned after the core flow is working.
 
 ### Acceptance Criteria
 - Patients cannot access staff queue actions or other patients’ ticket details; staff-only actions are enforced on the server.
@@ -31,9 +34,12 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 - Only approved clinics and active clinic doctors are discoverable for patient booking; a doctor’s specialty and clinic membership are granted only through an accepted request.
 - Only administrators can approve/reject clinic-opening applications; only active clinic doctors or secretaries can decide membership requests for their clinic.
 - Application attachments are validated, stored outside the app filesystem, and not exposed through public clinic/patient discovery responses.
+- Only active clinic members can add, replace, or remove that clinic's profile image and gallery photos; approved clinic images are available to patient discovery, while application attachments remain private.
 - Authenticated users can navigate between their role-appropriate screens and securely view/update their own account profile and password.
 - Users can securely update their own profile photo and personal details; medical-condition notes are private by default and visible to a ticket's assigned doctor only when the patient explicitly opts in for that ticket.
 - Public registration creates patient accounts only, validates unique email and password strength, and permits email-based login.
+- GitHub Actions runs backend unit/API tests, Ruff, frontend formatting checks/build, and browser end-to-end tests on pushes and pull requests.
+- The README provides reproducible local environment setup, database migration, demo seeding, app startup, and test commands.
 
 # Technical Design
 
@@ -49,6 +55,7 @@ The repository is a Django 4.2 starter. `gl_project/settings.py` has only Django
 - Model clinic applications separately from approved clinics, and clinic membership requests separately from active clinic membership; use Django admin/superuser authorization for clinic-opening decisions and clinic-scoped active staff for membership decisions.
 - Use Cloudinary only for doctor-submitted application attachments, with credentials in environment variables and private/signed access for reviewers; do not treat it as the frontend or backend host.
 - Store profile photos in Cloudinary as media; keep medical-condition notes in the private patient profile and expose them only to the assigned doctor for tickets where the patient explicitly enabled sharing.
+- Store approved clinic profile/gallery images in a distinct public Cloudinary media workflow; clinic membership permissions control management, and private application attachments remain isolated.
 
 ### Data Models / API Contracts
 - `User`: Django auth user with a role; staff operations accept secretary/doctor roles and patient ticket reads are ownership-scoped.
@@ -68,6 +75,7 @@ The repository is a Django 4.2 starter. `gl_project/settings.py` has only Django
 - Add `medqueue/models.py`, `serializers.py`, `permissions.py`, `services.py`, `views.py`, and `urls.py`; add migrations, focused tests, and `medqueue/management/commands/import_specialties.py` plus a small demo seed command.
 - Extend the backend with clinic/application/membership models and APIs, clinic-scoped permissions, and Cloudinary-backed private attachment storage configured only through environment variables.
 - Add `frontend/` as a Vite React app with `src/context/`, patient clinic search/doctor selection/booking, clinic application and membership request screens, and the staff queue dashboard. Keep API calls in a small client module and use a QR library to encode a ticket reference without embedding private patient details.
+- Add clinic profile/gallery management to the authorized clinic workspace and show approved clinic images in patient clinic discovery.
 
 ### Architecture Diagram
 ```mermaid
@@ -101,6 +109,7 @@ SpecialtyImport --> DjangoORM
 - Verify clinic search returns only approved clinics, doctor listings include only active clinic doctors with their specialty, and booking targets the selected doctor.
 - Verify only superusers can decide clinic applications, only clinic staff can decide membership requests for their clinic, rejected/pending members cannot manage queues, and specialty is required for doctors.
 - Verify attachment type/size validation and storage behavior with Cloudinary mocked; confirm private attachment references are not exposed in public clinic results.
+- Verify clinic image type/size validation, Cloudinary behavior, active-member-only image management, public discovery visibility, and separation from private application attachments.
 - Verify profile-photo type/size validation and Cloudinary failures, account-only profile updates, future birth-date rejection, and per-ticket medical sharing/revocation; only the assigned doctor sees opted-in notes, never the secretary or another patient.
 
 # Delivery Steps
@@ -177,3 +186,27 @@ Users can manage personal account details and photos; patients control whether m
 - Extend the authenticated profile API and settings screen with date of birth, optional contact information, and Cloudinary-backed profile-photo upload/removal.
 - Keep medical-condition notes private by default and let patients opt in per ticket when booking; only that ticket's assigned doctor may read opted-in notes.
 - Add migration, validation, authorization, mocked Cloudinary/API tests, and frontend build checks for profile updates and ticket-scoped sharing.
+
+### ✓ Step 12: Add browser end-to-end coverage
+The primary patient flow is exercised through the running React application and Django API in an automated browser test.
+- Add a Playwright end-to-end test that registers a patient through the UI, confirms authenticated workspace access, and verifies navigation to account settings.
+- Provide deterministic test startup and teardown for the API and frontend without relying on paid services or existing local demo data.
+- Keep the existing pytest unit and API integration tests as distinct test layers.
+
+### ✓ Step 13: Configure Ruff, Prettier, and GitHub Actions
+Local and CI checks consistently lint/format the backend and frontend and execute the project test suites.
+- Configure Ruff for Python linting/format checking and Prettier for frontend formatting/checking.
+- Add GitHub Actions workflows for backend unit/API tests, frontend format/build checks, and Playwright end-to-end tests on pushes and pull requests.
+- Keep dependency installation reproducible from the committed Python and npm lockfiles.
+
+### ✓ Step 14: Document local development and verification
+Contributors can configure, run, and test the project locally by following the root README.
+- Document prerequisites, environment variables, dependency installation, migrations, optional demo seeding, and separate API/frontend startup commands.
+- Document pytest unit/API tests, Playwright end-to-end tests, Ruff, Prettier, frontend build, and CI behavior.
+- Explain local-only defaults and Cloudinary requirements without publishing secrets.
+
+### ✓ Step 15: Add clinic profile images and a photo gallery
+Active clinic staff can maintain public clinic imagery without exposing private clinic-application documents.
+- Add Cloudinary-backed clinic profile-image and gallery-photo management, with server-side image validation and clear upload/removal behavior.
+- Restrict clinic image management to active members of that clinic and expose approved clinic images through clinic discovery APIs.
+- Add focused API/storage tests and clinic workspace/discovery UI, then run backend and frontend checks.

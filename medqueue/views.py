@@ -1,8 +1,8 @@
-from django.utils import timezone
 from django.db import IntegrityError
 from django.db.models import F, Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound, ValidationError
@@ -10,15 +10,18 @@ from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIV
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.views import APIView
+from rest_framework_simplejwt.views import TokenObtainPairView
 
 from medqueue import services
 from medqueue.attachments import (
     CloudinaryUnavailable,
+    InvalidClinicImage,
     InvalidProfilePhoto,
     clinic_application_attachment_url,
+    delete_clinic_image,
     delete_profile_photo,
+    upload_clinic_profile_photo,
     upload_profile_photo,
 )
 from medqueue.models import (
@@ -26,6 +29,7 @@ from medqueue.models import (
     ClinicApplication,
     ClinicMembership,
     ClinicMembershipRequest,
+    ClinicPhoto,
     ConsultationDay,
     ReviewStatus,
     Specialty,
@@ -40,13 +44,15 @@ from medqueue.permissions import (
     IsPlatformAdmin,
 )
 from medqueue.serializers import (
-    ClinicApplicationSerializer,
-    ClinicDoctorSerializer,
-    ClinicMembershipRequestCreateSerializer,
-    ClinicMembershipRequestSerializer,
-    ClinicSerializer,
     AccountPasswordChangeSerializer,
     AccountProfileSerializer,
+    ClinicApplicationSerializer,
+    ClinicDoctorSerializer,
+    ClinicImageUploadSerializer,
+    ClinicMembershipRequestCreateSerializer,
+    ClinicMembershipRequestSerializer,
+    ClinicPhotoSerializer,
+    ClinicSerializer,
     ConsultationDaySerializer,
     HealthSerializer,
     MedQueueTokenObtainPairSerializer,
@@ -55,15 +61,16 @@ from medqueue.serializers import (
     PatientRegistrationSerializer,
     PatientTicketSerializer,
     ProfilePhotoUploadSerializer,
-    TicketMedicalSharingSerializer,
     ReviewDecisionSerializer,
     SpecialtySerializer,
     StaffClinicMembershipSerializer,
     StaffQueueTicketSerializer,
     TicketBookingSerializer,
     TicketDelaySerializer,
+    TicketMedicalSharingSerializer,
 )
 from medqueue.services import (
+    ClinicGalleryFull,
     ClinicStaffRequired,
     ClinicWorkflowConflict,
     ConsultationDayClosed,
@@ -197,7 +204,7 @@ class ClinicListView(ListAPIView):
     permission_classes = (AllowAny,)
 
     def get_queryset(self):
-        queryset = Clinic.objects.filter(is_active=True)
+        queryset = Clinic.objects.filter(is_active=True).prefetch_related('photos')
         search = self.request.query_params.get('search', '').strip()
         if search:
             queryset = queryset.filter(
@@ -208,12 +215,120 @@ class ClinicListView(ListAPIView):
         return queryset
 
 
+def get_active_clinic_for_member(clinic_id, user):
+    clinic = get_object_or_404(Clinic.objects.filter(is_active=True), pk=clinic_id)
+    if not services.is_clinic_staff(user, clinic):
+        raise NotFound()
+    return clinic
+
+
+class ClinicProfilePhotoView(APIView):
+    permission_classes = (IsMedQueueStaff,)
+    parser_classes = (MultiPartParser, FormParser)
+    serializer_class = ClinicImageUploadSerializer
+
+    @extend_schema(request=ClinicImageUploadSerializer, responses=ClinicSerializer)
+    def post(self, request, clinic_id):
+        clinic = get_active_clinic_for_member(clinic_id, request.user)
+        serializer = ClinicImageUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            public_id = upload_clinic_profile_photo(
+                serializer.validated_data['photo'], clinic.pk
+            )
+        except InvalidClinicImage as exc:
+            raise ValidationError({'photo': str(exc)}) from exc
+        except CloudinaryUnavailable as exc:
+            raise AttachmentServiceUnavailable() from exc
+
+        previous_public_id = clinic.profile_photo_public_id
+        clinic.profile_photo_public_id = public_id
+        clinic.save(update_fields=('profile_photo_public_id',))
+        if previous_public_id:
+            try:
+                delete_clinic_image(previous_public_id)
+            except CloudinaryUnavailable:
+                pass
+        return Response(ClinicSerializer(clinic).data)
+
+    @extend_schema(request=None, responses=ClinicSerializer)
+    def delete(self, request, clinic_id):
+        clinic = get_active_clinic_for_member(clinic_id, request.user)
+        try:
+            delete_clinic_image(clinic.profile_photo_public_id)
+        except CloudinaryUnavailable as exc:
+            raise AttachmentServiceUnavailable() from exc
+        clinic.profile_photo_public_id = ''
+        clinic.save(update_fields=('profile_photo_public_id',))
+        return Response(ClinicSerializer(clinic).data)
+
+
+class ClinicPhotoListCreateView(APIView):
+    parser_classes = (MultiPartParser, FormParser)
+    serializer_class = ClinicImageUploadSerializer
+
+    def get_permissions(self):
+        permission_class = (
+            AllowAny
+            if self.request.method in ('GET', 'HEAD', 'OPTIONS')
+            else IsMedQueueStaff
+        )
+        return [permission_class()]
+
+    @extend_schema(responses=ClinicPhotoSerializer(many=True))
+    def get(self, request, clinic_id):
+        clinic = get_object_or_404(Clinic.objects.filter(is_active=True), pk=clinic_id)
+        return Response(ClinicPhotoSerializer(clinic.photos.all(), many=True).data)
+
+    @extend_schema(
+        request=ClinicImageUploadSerializer,
+        responses={201: ClinicPhotoSerializer},
+    )
+    def post(self, request, clinic_id):
+        clinic = get_active_clinic_for_member(clinic_id, request.user)
+        serializer = ClinicImageUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            photo = services.add_clinic_gallery_photo(
+                clinic=clinic,
+                uploaded_file=serializer.validated_data['photo'],
+            )
+        except InvalidClinicImage as exc:
+            raise ValidationError({'photo': str(exc)}) from exc
+        except ClinicGalleryFull as exc:
+            raise ClinicConflict(
+                'A clinic gallery can contain at most 8 photos.'
+            ) from exc
+        except CloudinaryUnavailable as exc:
+            raise AttachmentServiceUnavailable() from exc
+        return Response(
+            ClinicPhotoSerializer(photo).data, status=status.HTTP_201_CREATED
+        )
+
+
+class ClinicPhotoDeleteView(APIView):
+    permission_classes = (IsMedQueueStaff,)
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request, clinic_id, photo_id):
+        clinic = get_active_clinic_for_member(clinic_id, request.user)
+        photo = get_object_or_404(ClinicPhoto, clinic=clinic, pk=photo_id)
+        try:
+            delete_clinic_image(photo.public_id)
+        except CloudinaryUnavailable as exc:
+            raise AttachmentServiceUnavailable() from exc
+        photo.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class ClinicDoctorListView(ListAPIView):
     serializer_class = ClinicDoctorSerializer
     permission_classes = (AllowAny,)
 
     def get_queryset(self):
-        clinic = get_object_or_404(Clinic.objects.filter(is_active=True), pk=self.kwargs['clinic_id'])
+        clinic = get_object_or_404(
+            Clinic.objects.filter(is_active=True), pk=self.kwargs['clinic_id']
+        )
         queryset = ClinicMembership.objects.filter(
             clinic=clinic,
             is_active=True,
@@ -280,16 +395,18 @@ class MyClinicMembershipRequestListView(ListAPIView):
     permission_classes = (IsMedQueueStaff,)
 
     def get_queryset(self):
-        return ClinicMembershipRequest.objects.filter(user=self.request.user).select_related(
-            'clinic', 'user', 'specialty'
-        )
+        return ClinicMembershipRequest.objects.filter(
+            user=self.request.user
+        ).select_related('clinic', 'user', 'specialty')
 
 
 class ClinicApplicationReviewView(APIView):
     permission_classes = (IsPlatformAdmin,)
     serializer_class = ReviewDecisionSerializer
 
-    @extend_schema(request=ReviewDecisionSerializer, responses=ClinicApplicationSerializer)
+    @extend_schema(
+        request=ReviewDecisionSerializer, responses=ClinicApplicationSerializer
+    )
     def post(self, request, pk):
         serializer = ReviewDecisionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -313,7 +430,11 @@ class ClinicApplicationAttachmentView(APIView):
 
     @extend_schema(
         request=None,
-        responses={302: OpenApiResponse(description='Redirect to a temporary private download URL.')},
+        responses={
+            302: OpenApiResponse(
+                description='Redirect to a temporary private download URL.'
+            )
+        },
     )
     def get(self, request, pk):
         application = get_object_or_404(ClinicApplication, pk=pk)
@@ -418,15 +539,19 @@ class OpenConsultationDayListView(ListAPIView):
     def get_queryset(self):
         filters = OpenConsultationDayFilterSerializer(data=self.request.query_params)
         filters.is_valid(raise_exception=True)
-        queryset = ConsultationDay.objects.filter(
-            date=timezone.localdate(),
-            is_open=True,
-            clinic__is_active=True,
-            doctor__isnull=False,
-            doctor__is_active=True,
-            doctor__clinic_memberships__clinic_id=F('clinic_id'),
-            doctor__clinic_memberships__is_active=True,
-        ).select_related('clinic', 'doctor').order_by('date')
+        queryset = (
+            ConsultationDay.objects.filter(
+                date=timezone.localdate(),
+                is_open=True,
+                clinic__is_active=True,
+                doctor__isnull=False,
+                doctor__is_active=True,
+                doctor__clinic_memberships__clinic_id=F('clinic_id'),
+                doctor__clinic_memberships__is_active=True,
+            )
+            .select_related('clinic', 'doctor')
+            .order_by('date')
+        )
         clinic_id = filters.validated_data.get('clinic')
         doctor_id = filters.validated_data.get('doctor')
         if clinic_id:
@@ -510,7 +635,9 @@ class PatientTicketMedicalSharingView(APIView):
     def patch(self, request, pk):
         ticket = get_object_or_404(Ticket, pk=pk, patient=request.user)
         if ticket.status in (Ticket.Status.TERMINE, Ticket.Status.ABSENT):
-            raise TicketConflict('Medical sharing cannot be changed for a finalized ticket.')
+            raise TicketConflict(
+                'Medical sharing cannot be changed for a finalized ticket.'
+            )
         serializer = TicketMedicalSharingSerializer(
             data=request.data, context={'request': request}
         )

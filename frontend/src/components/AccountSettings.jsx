@@ -152,23 +152,33 @@ export default function AccountSettings() {
         <div className="flex flex-wrap items-center gap-4">
           <div className="account-avatar" aria-hidden="true">
             {profile?.profile_photo_url ? (
-              <img className="h-full w-full rounded-full object-cover" src={profile.profile_photo_url} alt="" />
+              <img
+                className="h-full w-full rounded-full object-cover"
+                src={profile.profile_photo_url}
+                alt=""
+              />
             ) : (
               (profile?.first_name?.[0] || profile?.username?.[0] || 'M').toUpperCase()
             )}
           </div>
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/65">Votre espace personnel</p>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/65">
+              Votre espace personnel
+            </p>
             <h2 className="mt-1 font-display text-2xl font-semibold">
-              {profile?.first_name ? `Bonjour ${profile.first_name}` : `Bonjour ${profile?.username || ''}`}
+              {profile?.first_name
+                ? `Bonjour ${profile.first_name}`
+                : `Bonjour ${profile?.username || ''}`}
             </h2>
             <p className="mt-1 text-sm text-white/70">
-              @{profile?.username} <span aria-hidden="true">·</span> {roleLabels[profile?.role] || 'Compte MedQueue'}
+              @{profile?.username} <span aria-hidden="true">·</span>{' '}
+              {roleLabels[profile?.role] || 'Compte MedQueue'}
             </p>
           </div>
         </div>
         <p className="mt-5 max-w-2xl text-sm leading-6 text-white/75">
-          Gardez vos coordonnées à jour et protégez votre compte. Votre rôle et votre identifiant restent gérés en toute sécurité.
+          Gardez vos coordonnées à jour et protégez votre compte. Votre rôle et votre identifiant
+          restent gérés en toute sécurité.
         </p>
       </section>
 
@@ -177,16 +187,28 @@ export default function AccountSettings() {
           <div className="mb-6">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Profil</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-ink">Vos coordonnées</h3>
-            <p className="mt-1 text-sm text-slate-500">Ces informations vous aident à garder votre compte à jour.</p>
+            <p className="mt-1 text-sm text-slate-500">
+              Ces informations vous aident à garder votre compte à jour.
+            </p>
           </div>
           <form className="space-y-4" onSubmit={saveProfile}>
             <ErrorMessage>{profileError}</ErrorMessage>
-            {profileNotice && <p className="success-message" role="status">{profileNotice}</p>}
+            {profileNotice && (
+              <p className="success-message" role="status">
+                {profileNotice}
+              </p>
+            )}
             <div className="rounded-2xl bg-paper p-4">
               <p className="text-sm font-semibold text-ink">Photo de profil</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">JPEG, PNG ou WebP · 5 Mo maximum · stockée sur Cloudinary.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                JPEG, PNG ou WebP · 5 Mo maximum · stockée sur Cloudinary.
+              </p>
               <ErrorMessage>{photoError}</ErrorMessage>
-              {photoNotice && <p className="success-message mt-2" role="status">{photoNotice}</p>}
+              {photoNotice && (
+                <p className="success-message mt-2" role="status">
+                  {photoNotice}
+                </p>
+              )}
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <input
                   className="block w-full max-w-sm text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold file:text-ink"
@@ -195,11 +217,21 @@ export default function AccountSettings() {
                   onChange={(event) => setPhotoFile(event.target.files?.[0] || null)}
                   aria-label="Choisir une photo de profil"
                 />
-                <button className="button-secondary" type="button" onClick={savePhoto} disabled={isSavingPhoto || !photoFile}>
+                <button
+                  className="button-secondary"
+                  type="button"
+                  onClick={savePhoto}
+                  disabled={isSavingPhoto || !photoFile}
+                >
                   {isSavingPhoto ? 'Envoi…' : 'Mettre à jour la photo'}
                 </button>
                 {profile?.profile_photo_url && (
-                  <button className="button-secondary" type="button" onClick={removePhoto} disabled={isSavingPhoto}>
+                  <button
+                    className="button-secondary"
+                    type="button"
+                    onClick={removePhoto}
+                    disabled={isSavingPhoto}
+                  >
                     Supprimer
                   </button>
                 )}
@@ -212,7 +244,9 @@ export default function AccountSettings() {
                   className="form-input"
                   autoComplete="given-name"
                   value={profileForm.first_name}
-                  onChange={(event) => setProfileForm({ ...profileForm, first_name: event.target.value })}
+                  onChange={(event) =>
+                    setProfileForm({ ...profileForm, first_name: event.target.value })
+                  }
                   maxLength={150}
                 />
               </label>
@@ -222,7 +256,9 @@ export default function AccountSettings() {
                   className="form-input"
                   autoComplete="family-name"
                   value={profileForm.last_name}
-                  onChange={(event) => setProfileForm({ ...profileForm, last_name: event.target.value })}
+                  onChange={(event) =>
+                    setProfileForm({ ...profileForm, last_name: event.target.value })
+                  }
                   maxLength={150}
                 />
               </label>
@@ -246,7 +282,9 @@ export default function AccountSettings() {
                   type="date"
                   autoComplete="bday"
                   value={profileForm.date_of_birth}
-                  onChange={(event) => setProfileForm({ ...profileForm, date_of_birth: event.target.value })}
+                  onChange={(event) =>
+                    setProfileForm({ ...profileForm, date_of_birth: event.target.value })
+                  }
                 />
               </label>
               <label className="form-label">
@@ -256,7 +294,9 @@ export default function AccountSettings() {
                   type="tel"
                   autoComplete="tel"
                   value={profileForm.phone_number}
-                  onChange={(event) => setProfileForm({ ...profileForm, phone_number: event.target.value })}
+                  onChange={(event) =>
+                    setProfileForm({ ...profileForm, phone_number: event.target.value })
+                  }
                   maxLength={32}
                 />
               </label>
@@ -267,20 +307,31 @@ export default function AccountSettings() {
                 <textarea
                   className="form-input min-h-28 resize-y"
                   value={profileForm.medical_conditions}
-                  onChange={(event) => setProfileForm({ ...profileForm, medical_conditions: event.target.value })}
+                  onChange={(event) =>
+                    setProfileForm({ ...profileForm, medical_conditions: event.target.value })
+                  }
                   maxLength={5000}
                   placeholder="Ajoutez uniquement les informations que vous souhaitez conserver dans votre profil privé."
                 />
                 <span className="block text-xs font-normal leading-5 text-slate-500">
-                  Privées par défaut. Vous choisirez séparément si elles sont partagées pour chaque ticket.
+                  Privées par défaut. Vous choisirez séparément si elles sont partagées pour chaque
+                  ticket.
                 </span>
               </label>
             )}
             <label className="form-label text-slate-500">
               Nom d’utilisateur
-              <input className="form-input bg-slate-50 text-slate-500" value={profile?.username || ''} readOnly />
+              <input
+                className="form-input bg-slate-50 text-slate-500"
+                value={profile?.username || ''}
+                readOnly
+              />
             </label>
-            <button className="button-primary w-full sm:w-auto" type="submit" disabled={isSavingProfile}>
+            <button
+              className="button-primary w-full sm:w-auto"
+              type="submit"
+              disabled={isSavingProfile}
+            >
               {isSavingProfile ? 'Enregistrement…' : 'Enregistrer les changements'}
             </button>
           </form>
@@ -289,12 +340,20 @@ export default function AccountSettings() {
         <section className="surface-card panel-enter p-5 sm:p-7">
           <div className="mb-6">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Sécurité</p>
-            <h3 className="mt-2 font-display text-xl font-semibold text-ink">Changer le mot de passe</h3>
-            <p className="mt-1 text-sm text-slate-500">Choisissez un mot de passe long et difficile à deviner.</p>
+            <h3 className="mt-2 font-display text-xl font-semibold text-ink">
+              Changer le mot de passe
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Choisissez un mot de passe long et difficile à deviner.
+            </p>
           </div>
           <form className="space-y-4" onSubmit={changePassword}>
             <ErrorMessage>{passwordError}</ErrorMessage>
-            {passwordNotice && <p className="success-message" role="status">{passwordNotice}</p>}
+            {passwordNotice && (
+              <p className="success-message" role="status">
+                {passwordNotice}
+              </p>
+            )}
             <label className="form-label">
               Mot de passe actuel
               <input
@@ -302,7 +361,9 @@ export default function AccountSettings() {
                 type="password"
                 autoComplete="current-password"
                 value={passwordForm.current_password}
-                onChange={(event) => setPasswordForm({ ...passwordForm, current_password: event.target.value })}
+                onChange={(event) =>
+                  setPasswordForm({ ...passwordForm, current_password: event.target.value })
+                }
                 required
               />
             </label>
@@ -314,7 +375,9 @@ export default function AccountSettings() {
                 autoComplete="new-password"
                 minLength={8}
                 value={passwordForm.new_password}
-                onChange={(event) => setPasswordForm({ ...passwordForm, new_password: event.target.value })}
+                onChange={(event) =>
+                  setPasswordForm({ ...passwordForm, new_password: event.target.value })
+                }
                 required
               />
             </label>
@@ -326,11 +389,17 @@ export default function AccountSettings() {
                 autoComplete="new-password"
                 minLength={8}
                 value={passwordForm.confirm_password}
-                onChange={(event) => setPasswordForm({ ...passwordForm, confirm_password: event.target.value })}
+                onChange={(event) =>
+                  setPasswordForm({ ...passwordForm, confirm_password: event.target.value })
+                }
                 required
               />
             </label>
-            <button className="button-secondary w-full sm:w-auto" type="submit" disabled={isChangingPassword}>
+            <button
+              className="button-secondary w-full sm:w-auto"
+              type="submit"
+              disabled={isChangingPassword}
+            >
               {isChangingPassword ? 'Mise à jour…' : 'Mettre à jour le mot de passe'}
             </button>
           </form>

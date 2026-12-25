@@ -28,32 +28,48 @@ function TicketCard({ ticket, onChangeSharing, isUpdatingSharing }) {
       <div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal">Ticket #{ticket.daily_number}</p>
-            <h3 className="mt-2 font-display text-xl font-semibold text-ink">{ticket.specialty_name}</h3>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal">
+              Ticket #{ticket.daily_number}
+            </p>
+            <h3 className="mt-2 font-display text-xl font-semibold text-ink">
+              {ticket.specialty_name}
+            </h3>
             <p className="mt-1 text-sm text-slate-500">
-              {ticket.clinic_name || 'Cabinet'}{ticket.doctor_name ? ` · Dr. ${ticket.doctor_name}` : ''}
+              {ticket.clinic_name || 'Cabinet'}
+              {ticket.doctor_name ? ` · Dr. ${ticket.doctor_name}` : ''}
             </p>
           </div>
-          <span className={`status-pill ${terminal ? 'bg-slate-100 text-slate-600' : 'bg-mint text-teal'}`}>
+          <span
+            className={`status-pill ${terminal ? 'bg-slate-100 text-slate-600' : 'bg-mint text-teal'}`}
+          >
             {statusLabels[ticket.status] || ticket.status}
           </span>
         </div>
         <dl className="mt-6 grid gap-4 sm:grid-cols-2">
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Position dans la file</dt>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+              Position dans la file
+            </dt>
             <dd className="mt-1 font-display text-2xl font-semibold text-ink">
               {ticket.queue_position ? `#${ticket.queue_position}` : terminal ? '—' : 'Calcul…'}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Heure estimée</dt>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+              Heure estimée
+            </dt>
             <dd className="mt-1 font-display text-2xl font-semibold text-ink">
               {terminal ? '—' : formatTime(ticket.estimated_start_at)}
             </dd>
           </div>
         </dl>
         <p className="mt-5 text-xs leading-5 text-slate-500">
-          Motif : {ticket.visit_reason === 'URGENCE' ? 'Urgence' : ticket.visit_reason === 'CONTROLE' ? 'Contrôle' : 'Consultation'}
+          Motif :{' '}
+          {ticket.visit_reason === 'URGENCE'
+            ? 'Urgence'
+            : ticket.visit_reason === 'CONTROLE'
+              ? 'Contrôle'
+              : 'Consultation'}
           {ticket.delay_minutes > 0 ? ` · délai ajouté : ${ticket.delay_minutes} min` : ''}
         </p>
         <div className="mt-4 rounded-2xl bg-paper p-4">
@@ -101,7 +117,7 @@ export default function TicketStatus() {
         method: 'PATCH',
         body: { share_medical_conditions: !ticket.share_medical_conditions },
       })
-      setTickets((current) => current.map((item) => item.id === ticket.id ? updated : item))
+      setTickets((current) => current.map((item) => (item.id === ticket.id ? updated : item)))
     } catch (requestError) {
       setError(requestError.message || 'Impossible de modifier le partage médical.')
     } finally {
@@ -133,14 +149,19 @@ export default function TicketStatus() {
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-slate-600">Actualisation automatique toutes les 15 secondes.</p>
-        <button className="button-secondary shrink-0" type="button" onClick={() => loadTickets(true)}>
+        <button
+          className="button-secondary shrink-0"
+          type="button"
+          onClick={() => loadTickets(true)}
+        >
           Actualiser
         </button>
       </div>
       <ErrorMessage>{error}</ErrorMessage>
       {tickets.length === 0 ? (
         <EmptyState title="Aucun ticket pour le moment">
-          Réservez une place dans la file pour suivre votre position et votre heure de passage estimée.
+          Réservez une place dans la file pour suivre votre position et votre heure de passage
+          estimée.
         </EmptyState>
       ) : (
         tickets.map((ticket) => (

@@ -37,15 +37,20 @@ function LoginPage() {
             </div>
           </div>
           <div className="relative my-16 max-w-lg">
-            <p className="mb-4 text-xs font-bold uppercase tracking-[0.22em] text-teal-200">La file, en toute simplicité</p>
+            <p className="mb-4 text-xs font-bold uppercase tracking-[0.22em] text-teal-200">
+              La file, en toute simplicité
+            </p>
             <h1 className="font-display text-4xl font-semibold leading-tight sm:text-5xl">
               Moins d’attente. Plus de sérénité.
             </h1>
             <p className="mt-5 max-w-md text-base leading-7 text-white/70">
-              Réservez votre ticket à distance et suivez votre passage au cabinet, sans attendre sur place.
+              Réservez votre ticket à distance et suivez votre passage au cabinet, sans attendre sur
+              place.
             </p>
           </div>
-          <p className="relative text-xs text-white/45">Une expérience simple pour les patients et les équipes médicales.</p>
+          <p className="relative text-xs text-white/45">
+            Une expérience simple pour les patients et les équipes médicales.
+          </p>
         </section>
         <section className="login-form-side flex items-center px-6 py-10 sm:px-12 lg:px-14">
           <div className="mx-auto w-full max-w-sm">
@@ -89,14 +94,47 @@ const staffPages = [
 
 function NavigationIcon({ name }) {
   const paths = {
-    calendar: <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01" /></>,
-    ticket: <><path d="M4 7a2 2 0 0 0 0 4v2a2 2 0 0 0 0 4h16v-4a2 2 0 0 1 0-4V5H4v2Z" /><path d="M13 8v1M13 12v1M13 16v1" /></>,
-    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V4a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z" /></>,
-    queue: <><path d="M4 6h16M4 12h16M4 18h10" /><circle cx="18" cy="18" r="2" /></>,
-    clinic: <><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 21v-4h4v4" /></>,
+    calendar: (
+      <>
+        <rect x="3" y="5" width="18" height="16" rx="3" />
+        <path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01" />
+      </>
+    ),
+    ticket: (
+      <>
+        <path d="M4 7a2 2 0 0 0 0 4v2a2 2 0 0 0 0 4h16v-4a2 2 0 0 1 0-4V5H4v2Z" />
+        <path d="M13 8v1M13 12v1M13 16v1" />
+      </>
+    ),
+    settings: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V4a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z" />
+      </>
+    ),
+    queue: (
+      <>
+        <path d="M4 6h16M4 12h16M4 18h10" />
+        <circle cx="18" cy="18" r="2" />
+      </>
+    ),
+    clinic: (
+      <>
+        <path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 21v-4h4v4" />
+      </>
+    ),
   }
   return (
-    <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      className="h-5 w-5 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       {paths[name]}
     </svg>
   )
@@ -104,7 +142,10 @@ function NavigationIcon({ name }) {
 
 function WorkspaceNavigation({ pages, activePage, mobile = false }) {
   return (
-    <nav className={mobile ? 'mobile-navigation' : 'space-y-2'} aria-label={mobile ? 'Navigation principale' : 'Pages de l’espace'}>
+    <nav
+      className={mobile ? 'mobile-navigation' : 'space-y-2'}
+      aria-label={mobile ? 'Navigation principale' : 'Pages de l’espace'}
+    >
       {pages.map((item) => (
         <a
           key={item.id}
@@ -115,7 +156,11 @@ function WorkspaceNavigation({ pages, activePage, mobile = false }) {
         >
           <NavigationIcon name={item.icon} />
           <span>{mobile ? item.shortLabel : item.label}</span>
-          {!mobile && <span className="nav-arrow" aria-hidden="true">↗</span>}
+          {!mobile && (
+            <span className="nav-arrow" aria-hidden="true">
+              ↗
+            </span>
+          )}
         </a>
       ))}
     </nav>
@@ -127,10 +172,18 @@ function PageHeading({ eyebrow, title, description, badge }) {
     <div className="page-heading page-enter mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-3xl">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal">{eyebrow}</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{title}</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">{description}</p>
+        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+          {title}
+        </h1>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
+          {description}
+        </p>
       </div>
-      {badge && <span className="rounded-full border border-teal/10 bg-white/80 px-4 py-2 text-xs font-semibold text-teal shadow-sm">{badge}</span>}
+      {badge && (
+        <span className="rounded-full border border-teal/10 bg-white/80 px-4 py-2 text-xs font-semibold text-teal shadow-sm">
+          {badge}
+        </span>
+      )}
     </div>
   )
 }
@@ -139,47 +192,88 @@ function PatientWorkspace({ page }) {
   if (page === 'tickets') {
     return (
       <>
-        <PageHeading eyebrow="Votre suivi" title="Vos tickets, en un coup d’œil" description="Suivez votre position et votre heure de passage estimée. La file s’actualise automatiquement." badge="Actualisation automatique" />
-        <div className="surface-card page-enter p-5 sm:p-7"><TicketStatus /></div>
+        <PageHeading
+          eyebrow="Votre suivi"
+          title="Vos tickets, en un coup d’œil"
+          description="Suivez votre position et votre heure de passage estimée. La file s’actualise automatiquement."
+          badge="Actualisation automatique"
+        />
+        <div className="surface-card page-enter p-5 sm:p-7">
+          <TicketStatus />
+        </div>
       </>
     )
   }
   if (page === 'settings') {
     return (
       <>
-        <PageHeading eyebrow="Espace personnel" title="Vos paramètres" description="Gérez vos coordonnées et la sécurité de votre compte." />
+        <PageHeading
+          eyebrow="Espace personnel"
+          title="Vos paramètres"
+          description="Gérez vos coordonnées et la sécurité de votre compte."
+        />
         <AccountSettings />
       </>
     )
   }
   return (
     <>
-      <PageHeading eyebrow="Espace patient" title="Prenez soin de votre temps" description="Trouvez votre cabinet, choisissez votre médecin et réservez une place sans patienter sur place." badge="Simplement, à votre rythme" />
+      <PageHeading
+        eyebrow="Espace patient"
+        title="Prenez soin de votre temps"
+        description="Trouvez votre cabinet, choisissez votre médecin et réservez une place sans patienter sur place."
+        badge="Simplement, à votre rythme"
+      />
       <div className="booking-layout page-enter">
         <section className="surface-card p-5 sm:p-7">
           <div className="mb-6 flex items-start gap-4">
-            <div className="section-icon" aria-hidden="true"><NavigationIcon name="calendar" /></div>
+            <div className="section-icon" aria-hidden="true">
+              <NavigationIcon name="calendar" />
+            </div>
             <div>
               <h2 className="font-display text-xl font-semibold text-ink">Préparez votre visite</h2>
-              <p className="mt-1 text-sm leading-6 text-slate-500">Quelques étapes suffisent pour réserver votre passage.</p>
+              <p className="mt-1 text-sm leading-6 text-slate-500">
+                Quelques étapes suffisent pour réserver votre passage.
+              </p>
             </div>
           </div>
-          <BookingForm onBooked={() => { window.location.hash = '#/tickets' }} />
+          <BookingForm
+            onBooked={() => {
+              window.location.hash = '#/tickets'
+            }}
+          />
         </section>
         <aside className="booking-aside">
           <div className="welcome-card">
-            <span className="welcome-sparkle" aria-hidden="true">✦</span>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/65">Un peu de sérénité</p>
-            <h2 className="mt-3 font-display text-2xl font-semibold leading-tight text-white">Vous avancez à votre rythme.</h2>
-            <p className="mt-3 text-sm leading-6 text-white/75">Votre ticket vous accompagne. Consultez votre position à tout moment, sans rester dans la salle d’attente.</p>
+            <span className="welcome-sparkle" aria-hidden="true">
+              ✦
+            </span>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/65">
+              Un peu de sérénité
+            </p>
+            <h2 className="mt-3 font-display text-2xl font-semibold leading-tight text-white">
+              Vous avancez à votre rythme.
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-white/75">
+              Votre ticket vous accompagne. Consultez votre position à tout moment, sans rester dans
+              la salle d’attente.
+            </p>
           </div>
           <div className="surface-card p-5">
             <p className="text-sm font-semibold text-ink">Comment ça marche ?</p>
             <ol className="mt-4 space-y-3 text-sm text-slate-600">
-              <li className="guide-step"><span>1</span> Choisissez un cabinet</li>
-              <li className="guide-step"><span>2</span> Trouvez votre médecin</li>
-              <li className="guide-step"><span>3</span> Choisissez une journée et un motif</li>
-              <li className="guide-step"><span>4</span> Suivez votre ticket depuis votre espace</li>
+              <li className="guide-step">
+                <span>1</span> Choisissez un cabinet
+              </li>
+              <li className="guide-step">
+                <span>2</span> Trouvez votre médecin
+              </li>
+              <li className="guide-step">
+                <span>3</span> Choisissez une journée et un motif
+              </li>
+              <li className="guide-step">
+                <span>4</span> Suivez votre ticket depuis votre espace
+              </li>
             </ol>
           </div>
         </aside>
@@ -192,7 +286,11 @@ function StaffWorkspace({ role, page }) {
   if (page === 'settings') {
     return (
       <>
-        <PageHeading eyebrow="Espace personnel" title="Vos paramètres" description="Mettez à jour vos coordonnées et sécurisez votre compte." />
+        <PageHeading
+          eyebrow="Espace personnel"
+          title="Vos paramètres"
+          description="Mettez à jour vos coordonnées et sécurisez votre compte."
+        />
         <AccountSettings />
       </>
     )
@@ -200,14 +298,23 @@ function StaffWorkspace({ role, page }) {
   if (page === 'clinic-access') {
     return (
       <>
-        <PageHeading eyebrow="Votre réseau professionnel" title="Accès aux cabinets" description="Rejoignez une équipe ou gérez les demandes d’accès de votre cabinet." />
+        <PageHeading
+          eyebrow="Votre réseau professionnel"
+          title="Accès aux cabinets"
+          description="Rejoignez une équipe ou gérez les demandes d’accès de votre cabinet."
+        />
         <StaffClinicAccess role={role} />
       </>
     )
   }
   return (
     <>
-      <PageHeading eyebrow={role === 'DOCTOR' ? 'Espace médecin' : 'Espace secrétariat'} title="La file, sous contrôle" description="Gardez une vue claire sur les passages et accompagnez chaque patient au bon moment." badge="Mise à jour en direct" />
+      <PageHeading
+        eyebrow={role === 'DOCTOR' ? 'Espace médecin' : 'Espace secrétariat'}
+        title="La file, sous contrôle"
+        description="Gardez une vue claire sur les passages et accompagnez chaque patient au bon moment."
+        badge="Mise à jour en direct"
+      />
       <StaffDashboard />
     </>
   )
@@ -222,32 +329,55 @@ function WorkspaceShell({ role, activePage, children }) {
       <aside className="workspace-sidebar">
         <a className="brand-lockup" href={`#/${role === 'PATIENT' ? 'book' : 'queue'}`}>
           <BrandMark />
-          <span><strong>DZ-MedQueue</strong><small>Votre temps compte.</small></span>
+          <span>
+            <strong>DZ-MedQueue</strong>
+            <small>Votre temps compte.</small>
+          </span>
         </a>
         <div className="sidebar-caption">MENU PRINCIPAL</div>
         <WorkspaceNavigation pages={pages} activePage={activePage} />
         <div className="sidebar-note">
           <span className="online-dot" aria-hidden="true" />
-          <div><strong>Votre espace est prêt</strong><p>Vos informations restent protégées.</p></div>
+          <div>
+            <strong>Votre espace est prêt</strong>
+            <p>Vos informations restent protégées.</p>
+          </div>
         </div>
         <div className="sidebar-footer">Une expérience plus humaine, chaque jour.</div>
       </aside>
 
       <div className="workspace-main">
         <header className="workspace-topbar">
-          <div className="mobile-brand"><BrandMark /><span>DZ-MedQueue</span></div>
-          <div className="topbar-context"><span className="topbar-dot" /> Espace {role === 'PATIENT' ? 'patient' : role === 'DOCTOR' ? 'médecin' : 'secrétariat'}</div>
+          <div className="mobile-brand">
+            <BrandMark />
+            <span>DZ-MedQueue</span>
+          </div>
+          <div className="topbar-context">
+            <span className="topbar-dot" /> Espace{' '}
+            {role === 'PATIENT' ? 'patient' : role === 'DOCTOR' ? 'médecin' : 'secrétariat'}
+          </div>
           <div className="topbar-actions">
-            <a className="profile-shortcut" href="#/settings" aria-label="Ouvrir les paramètres du compte">
-              <span className="profile-shortcut-avatar">{role === 'PATIENT' ? 'P' : role === 'DOCTOR' ? 'M' : 'S'}</span>
+            <a
+              className="profile-shortcut"
+              href="#/settings"
+              aria-label="Ouvrir les paramètres du compte"
+            >
+              <span className="profile-shortcut-avatar">
+                {role === 'PATIENT' ? 'P' : role === 'DOCTOR' ? 'M' : 'S'}
+              </span>
               <span className="profile-shortcut-label">Mon compte</span>
             </a>
-            <button className="logout-button" type="button" onClick={logout}>Déconnexion</button>
+            <button className="logout-button" type="button" onClick={logout}>
+              Déconnexion
+            </button>
           </div>
         </header>
         <main className="workspace-content" key={activePage}>
           {children}
-          <footer className="workspace-footer"><span>DZ-MedQueue</span><span>Votre temps compte. Prenez soin de vous.</span></footer>
+          <footer className="workspace-footer">
+            <span>DZ-MedQueue</span>
+            <span>Votre temps compte. Prenez soin de vous.</span>
+          </footer>
         </main>
       </div>
       <WorkspaceNavigation pages={pages} activePage={activePage} mobile />
@@ -283,7 +413,11 @@ export default function App() {
 
   return (
     <WorkspaceShell role={role} activePage={page}>
-      {role === 'PATIENT' ? <PatientWorkspace page={page} /> : <StaffWorkspace role={role} page={page} />}
+      {role === 'PATIENT' ? (
+        <PatientWorkspace page={page} />
+      ) : (
+        <StaffWorkspace role={role} page={page} />
+      )}
     </WorkspaceShell>
   )
 }

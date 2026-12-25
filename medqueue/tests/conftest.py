@@ -6,7 +6,9 @@ from medqueue.models import Clinic, ClinicMembership, ConsultationDay, Specialty
 
 @pytest.fixture
 def medqueue_clinic(db):
-    patient = User.objects.create_user(username='queue.patient', password='patient-pass')
+    patient = User.objects.create_user(
+        username='queue.patient', password='patient-pass'
+    )
     staff = User.objects.create_user(
         username='queue.doctor',
         password='doctor-pass',

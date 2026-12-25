@@ -4,21 +4,25 @@ from typing import Optional
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from drf_spectacular.utils import extend_schema_field
 
 from medqueue import services
 from medqueue.attachments import (
     InvalidClinicAttachment,
+    InvalidClinicImage,
+    clinic_image_url,
     profile_photo_url,
     validate_clinic_attachment,
+    validate_clinic_image,
 )
 from medqueue.models import (
     Clinic,
     ClinicApplication,
     ClinicMembership,
     ClinicMembershipRequest,
+    ClinicPhoto,
     ConsultationDay,
     ReviewStatus,
     Specialty,
@@ -37,9 +41,11 @@ class MedQueueTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         identifier = attrs.get(self.username_field, '').strip()
         if '@' in identifier:
-            username = User.objects.filter(email__iexact=identifier).values_list(
-                'username', flat=True
-            ).first()
+            username = (
+                User.objects.filter(email__iexact=identifier)
+                .values_list('username', flat=True)
+                .first()
+            )
             attrs[self.username_field] = username or identifier
         return super().validate(attrs)
 
@@ -124,7 +130,9 @@ class AccountProfileSerializer(serializers.ModelSerializer):
 
     def validate_date_of_birth(self, value):
         if value and value > timezone.localdate():
-            raise serializers.ValidationError('The date of birth cannot be in the future.')
+            raise serializers.ValidationError(
+                'The date of birth cannot be in the future.'
+            )
         return value
 
     def validate_email(self, value):
@@ -170,7 +178,9 @@ class ProfilePhotoUploadSerializer(serializers.Serializer):
 
 class ConsultationDaySerializer(serializers.ModelSerializer):
     assigned_staff = serializers.PrimaryKeyRelatedField(read_only=True)
-    clinic_name = serializers.CharField(source='clinic.name', read_only=True, allow_null=True)
+    clinic_name = serializers.CharField(
+        source='clinic.name', read_only=True, allow_null=True
+    )
     doctor_name = serializers.SerializerMethodField()
     clinic = serializers.PrimaryKeyRelatedField(
         queryset=Clinic.objects.filter(is_active=True)
@@ -243,7 +253,9 @@ class OpenConsultationDaySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_doctor_name(self, consultation_day) -> str:
-        return consultation_day.doctor.get_full_name() or consultation_day.doctor.username
+        return (
+            consultation_day.doctor.get_full_name() or consultation_day.doctor.username
+        )
 
 
 class OpenConsultationDayFilterSerializer(serializers.Serializer):
@@ -251,11 +263,40 @@ class OpenConsultationDayFilterSerializer(serializers.Serializer):
     doctor = serializers.IntegerField(min_value=1, required=False)
 
 
+class ClinicPhotoSerializer(serializers.ModelSerializer):
+    image_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ClinicPhoto
+        fields = ('id', 'image_url', 'created_at')
+        read_only_fields = fields
+
+    def get_image_url(self, photo) -> Optional[str]:
+        return clinic_image_url(photo.public_id)
+
+
+class ClinicImageUploadSerializer(serializers.Serializer):
+    photo = serializers.FileField()
+
+    def validate_photo(self, uploaded_file):
+        try:
+            validate_clinic_image(uploaded_file)
+        except InvalidClinicImage as exc:
+            raise serializers.ValidationError(str(exc)) from exc
+        return uploaded_file
+
+
 class ClinicSerializer(serializers.ModelSerializer):
+    profile_photo_url = serializers.SerializerMethodField()
+    photos = ClinicPhotoSerializer(many=True, read_only=True)
+
     class Meta:
         model = Clinic
-        fields = ('id', 'name', 'address', 'city')
+        fields = ('id', 'name', 'address', 'city', 'profile_photo_url', 'photos')
         read_only_fields = fields
+
+    def get_profile_photo_url(self, clinic) -> Optional[str]:
+        return clinic_image_url(clinic.profile_photo_public_id)
 
 
 class ClinicDoctorSerializer(serializers.ModelSerializer):
@@ -285,12 +326,21 @@ class StaffClinicMembershipSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ClinicMembership
-        fields = ('clinic', 'clinic_name', 'city', 'role', 'specialty', 'specialty_name')
+        fields = (
+            'clinic',
+            'clinic_name',
+            'city',
+            'role',
+            'specialty',
+            'specialty_name',
+        )
         read_only_fields = fields
 
 
 class ClinicApplicationSerializer(serializers.ModelSerializer):
-    applicant_username = serializers.CharField(source='applicant.username', read_only=True)
+    applicant_username = serializers.CharField(
+        source='applicant.username', read_only=True
+    )
     specialty_name = serializers.CharField(source='specialty.name', read_only=True)
     has_attachment = serializers.SerializerMethodField()
     attachment = serializers.FileField(required=False, write_only=True)
@@ -327,7 +377,9 @@ class ClinicApplicationSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         user = self.context['request'].user
         if user.role != User.Role.DOCTOR:
-            raise serializers.ValidationError('Only doctors can apply to open a clinic.')
+            raise serializers.ValidationError(
+                'Only doctors can apply to open a clinic.'
+            )
         if ClinicApplication.objects.filter(
             applicant=user, status=ReviewStatus.PENDING
         ).exists():
@@ -353,7 +405,9 @@ class ClinicMembershipRequestSerializer(serializers.ModelSerializer):
     clinic_name = serializers.CharField(source='clinic.name', read_only=True)
     username = serializers.CharField(source='user.username', read_only=True)
     role = serializers.CharField(source='user.role', read_only=True)
-    specialty_name = serializers.CharField(source='specialty.name', read_only=True, allow_null=True)
+    specialty_name = serializers.CharField(
+        source='specialty.name', read_only=True, allow_null=True
+    )
 
     class Meta:
         model = ClinicMembershipRequest
@@ -399,7 +453,9 @@ class ReviewDecisionSerializer(serializers.Serializer):
     decision = serializers.ChoiceField(
         choices=(ReviewStatus.APPROVED, ReviewStatus.REJECTED)
     )
-    decision_note = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    decision_note = serializers.CharField(
+        required=False, allow_blank=True, max_length=2000
+    )
 
 
 class TicketMedicalSharingValidationMixin:

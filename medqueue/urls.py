@@ -4,8 +4,8 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from medqueue.views import (
     AbsentTicketView,
     AccountPasswordChangeView,
-    AccountProfileView,
     AccountProfilePhotoView,
+    AccountProfileView,
     CallTicketView,
     ClinicApplicationAttachmentView,
     ClinicApplicationListCreateView,
@@ -14,6 +14,9 @@ from medqueue.views import (
     ClinicListView,
     ClinicMembershipRequestListCreateView,
     ClinicMembershipRequestReviewView,
+    ClinicPhotoDeleteView,
+    ClinicPhotoListCreateView,
+    ClinicProfilePhotoView,
     CompleteTicketView,
     ConsultationDayListCreateView,
     DelayTicketView,
@@ -22,9 +25,9 @@ from medqueue.views import (
     MyClinicMembershipRequestListView,
     OpenConsultationDayListView,
     PatientRegistrationView,
-    PatientTicketMedicalSharingView,
     PatientTicketDetailView,
     PatientTicketListCreateView,
+    PatientTicketMedicalSharingView,
     SpecialtyListView,
     StaffQueueView,
     StartTicketView,
@@ -32,10 +35,16 @@ from medqueue.views import (
 
 urlpatterns = [
     path('auth/register/', PatientRegistrationView.as_view(), name='patient-register'),
-    path('auth/token/', MedQueueTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path(
+        'auth/token/', MedQueueTokenObtainPairView.as_view(), name='token_obtain_pair'
+    ),
     path('auth/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('auth/me/', AccountProfileView.as_view(), name='account-profile'),
-    path('auth/me/photo/', AccountProfilePhotoView.as_view(), name='account-profile-photo'),
+    path(
+        'auth/me/photo/',
+        AccountProfilePhotoView.as_view(),
+        name='account-profile-photo',
+    ),
     path(
         'auth/password/',
         AccountPasswordChangeView.as_view(),
@@ -43,7 +52,26 @@ urlpatterns = [
     ),
     path('specialties/', SpecialtyListView.as_view(), name='specialty-list'),
     path('clinics/', ClinicListView.as_view(), name='clinic-list'),
-    path('clinics/mine/', MyClinicMembershipListView.as_view(), name='my-clinic-memberships'),
+    path(
+        'clinics/<int:clinic_id>/profile-photo/',
+        ClinicProfilePhotoView.as_view(),
+        name='clinic-profile-photo',
+    ),
+    path(
+        'clinics/<int:clinic_id>/photos/',
+        ClinicPhotoListCreateView.as_view(),
+        name='clinic-photo-list-create',
+    ),
+    path(
+        'clinics/<int:clinic_id>/photos/<int:photo_id>/',
+        ClinicPhotoDeleteView.as_view(),
+        name='clinic-photo-delete',
+    ),
+    path(
+        'clinics/mine/',
+        MyClinicMembershipListView.as_view(),
+        name='my-clinic-memberships',
+    ),
     path(
         'clinic-membership-requests/mine/',
         MyClinicMembershipRequestListView.as_view(),
@@ -103,7 +131,11 @@ urlpatterns = [
     ),
     path('tickets/<int:pk>/call/', CallTicketView.as_view(), name='ticket-call'),
     path('tickets/<int:pk>/start/', StartTicketView.as_view(), name='ticket-start'),
-    path('tickets/<int:pk>/complete/', CompleteTicketView.as_view(), name='ticket-complete'),
+    path(
+        'tickets/<int:pk>/complete/',
+        CompleteTicketView.as_view(),
+        name='ticket-complete',
+    ),
     path('tickets/<int:pk>/absent/', AbsentTicketView.as_view(), name='ticket-absent'),
     path('tickets/<int:pk>/delay/', DelayTicketView.as_view(), name='ticket-delay'),
 ]

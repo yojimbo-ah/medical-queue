@@ -36,7 +36,9 @@ def test_import_specialties_reports_rows_and_does_not_partially_import(tmp_path)
         encoding='utf-8',
     )
 
-    with pytest.raises(CommandError, match=r'Row 3: average_duration_minutes must be a whole number'):
+    with pytest.raises(
+        CommandError, match=r'Row 3: average_duration_minutes must be a whole number'
+    ):
         call_command('import_specialties', csv_file)
 
     assert Specialty.objects.count() == 0
@@ -58,10 +60,16 @@ def test_seed_demo_requires_password_and_is_repeatable():
     assert User.objects.get(username='demo.doctor').role == User.Role.DOCTOR
     clinic = Clinic.objects.get(name='Cabinet Médical Démo')
     doctor = User.objects.get(username='demo.doctor')
-    assert ClinicMembership.objects.get(clinic=clinic, user=doctor).specialty.name == 'Cardiologie'
-    assert ClinicMembership.objects.get(
-        clinic=clinic, user__username='demo.secretary'
-    ).specialty is None
+    assert (
+        ClinicMembership.objects.get(clinic=clinic, user=doctor).specialty.name
+        == 'Cardiologie'
+    )
+    assert (
+        ClinicMembership.objects.get(
+            clinic=clinic, user__username='demo.secretary'
+        ).specialty
+        is None
+    )
     demo_day = ConsultationDay.objects.get(date=timezone.localdate())
     assert demo_day.clinic == clinic
     assert demo_day.doctor == doctor

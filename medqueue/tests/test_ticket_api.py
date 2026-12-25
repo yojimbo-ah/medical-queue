@@ -32,39 +32,71 @@ def test_queue_api_recalculates_urgent_delay_and_absence(medqueue_clinic, monkey
     first = book(Ticket.VisitReason.CONTROLE)
     second = book(Ticket.VisitReason.CONSULTATION)
     urgent = book(Ticket.VisitReason.URGENCE)
-    assert [first.status_code, second.status_code, urgent.status_code] == [201, 201, 201]
-    assert [urgent.data['daily_number'], first.data['daily_number'], second.data['daily_number']] == [3, 1, 2]
+    assert [first.status_code, second.status_code, urgent.status_code] == [
+        201,
+        201,
+        201,
+    ]
+    assert [
+        urgent.data['daily_number'],
+        first.data['daily_number'],
+        second.data['daily_number'],
+    ] == [3, 1, 2]
     initial_queue = patient_client.get('/api/tickets/').data
-    scheduled = {ticket['daily_number']: ticket['estimated_start_at'] for ticket in initial_queue}
+    scheduled = {
+        ticket['daily_number']: ticket['estimated_start_at'] for ticket in initial_queue
+    }
     assert scheduled[3] == django_timezone.localtime(now).isoformat()
-    assert scheduled[1] == django_timezone.localtime(now + timedelta(minutes=20)).isoformat()
-    assert scheduled[2] == django_timezone.localtime(now + timedelta(minutes=30)).isoformat()
+    assert (
+        scheduled[1]
+        == django_timezone.localtime(now + timedelta(minutes=20)).isoformat()
+    )
+    assert (
+        scheduled[2]
+        == django_timezone.localtime(now + timedelta(minutes=30)).isoformat()
+    )
 
     urgent_id = urgent.data['id']
     assert staff_client.post(f'/api/tickets/{urgent_id}/call/').status_code == 200
     assert staff_client.post(f'/api/tickets/{urgent_id}/start/').status_code == 200
-    assert staff_client.post(f'/api/tickets/{urgent_id}/delay/', {'minutes': 5}).status_code == 200
-    queue = staff_client.get(f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/")
+    assert (
+        staff_client.post(
+            f'/api/tickets/{urgent_id}/delay/', {'minutes': 5}
+        ).status_code
+        == 200
+    )
+    queue = staff_client.get(
+        f'/api/consultation-days/{clinic["consultation_day"].pk}/queue/'
+    )
     assert queue.status_code == 200
     assert [ticket['daily_number'] for ticket in queue.data] == [3, 1, 2]
-    assert queue.data[1]['estimated_start_at'] == django_timezone.localtime(
-        now + timedelta(minutes=25)
-    ).isoformat()
-    assert queue.data[2]['estimated_start_at'] == django_timezone.localtime(
-        now + timedelta(minutes=35)
-    ).isoformat()
+    assert (
+        queue.data[1]['estimated_start_at']
+        == django_timezone.localtime(now + timedelta(minutes=25)).isoformat()
+    )
+    assert (
+        queue.data[2]['estimated_start_at']
+        == django_timezone.localtime(now + timedelta(minutes=35)).isoformat()
+    )
 
     assert staff_client.post(f'/api/tickets/{urgent_id}/complete/').status_code == 200
-    assert staff_client.post(f"/api/tickets/{first.data['id']}/call/").status_code == 200
-    assert staff_client.post(f"/api/tickets/{first.data['id']}/absent/").status_code == 200
+    assert (
+        staff_client.post(f'/api/tickets/{first.data["id"]}/call/').status_code == 200
+    )
+    assert (
+        staff_client.post(f'/api/tickets/{first.data["id"]}/absent/').status_code == 200
+    )
     after_absence = staff_client.get(
-        f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/"
+        f'/api/consultation-days/{clinic["consultation_day"].pk}/queue/'
     )
     assert after_absence.data[0]['daily_number'] == 2
-    assert after_absence.data[0]['estimated_start_at'] == django_timezone.localtime(
-        now
-    ).isoformat()
-    assert staff_client.post(f"/api/tickets/{first.data['id']}/absent/").status_code == 409
+    assert (
+        after_absence.data[0]['estimated_start_at']
+        == django_timezone.localtime(now).isoformat()
+    )
+    assert (
+        staff_client.post(f'/api/tickets/{first.data["id"]}/absent/').status_code == 409
+    )
 
 
 @pytest.mark.django_db
@@ -109,7 +141,9 @@ def test_patient_books_and_can_only_read_their_own_ticket(medqueue_clinic):
 
 
 @pytest.mark.django_db
-def test_staff_actions_follow_state_rules_and_reject_illegal_transitions(medqueue_clinic):
+def test_staff_actions_follow_state_rules_and_reject_illegal_transitions(
+    medqueue_clinic,
+):
     clinic = medqueue_clinic
     patient_client = APIClient()
     patient_client.force_authenticate(clinic['patient'])
@@ -128,7 +162,7 @@ def test_staff_actions_follow_state_rules_and_reject_illegal_transitions(medqueu
     staff_client = APIClient()
     staff_client.force_authenticate(clinic['staff'])
     queue_response = staff_client.get(
-        f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/"
+        f'/api/consultation-days/{clinic["consultation_day"].pk}/queue/'
     )
     assert queue_response.status_code == 200
     assert queue_response.data[0]['queue_position'] == 1
@@ -156,8 +190,18 @@ def test_delay_action_validates_input_and_closed_day_rejects_booking(medqueue_cl
         },
     )
     ticket_id = booking_response.data['id']
-    assert staff_client.post(f'/api/tickets/{ticket_id}/delay/', {'minutes': 5}).status_code == 200
-    assert staff_client.post(f'/api/tickets/{ticket_id}/delay/', {'minutes': 0}).status_code == 400
+    assert (
+        staff_client.post(
+            f'/api/tickets/{ticket_id}/delay/', {'minutes': 5}
+        ).status_code
+        == 200
+    )
+    assert (
+        staff_client.post(
+            f'/api/tickets/{ticket_id}/delay/', {'minutes': 0}
+        ).status_code
+        == 400
+    )
 
     clinic['consultation_day'].is_open = False
     clinic['consultation_day'].save(update_fields=('is_open',))
@@ -208,7 +252,7 @@ def test_patient_cannot_enable_sharing_without_medical_notes_after_booking(
     assert booking.status_code == 201
 
     sharing_update = patient_client.patch(
-        f"/api/tickets/{booking.data['id']}/medical-sharing/",
+        f'/api/tickets/{booking.data["id"]}/medical-sharing/',
         {'share_medical_conditions': True},
         format='json',
     )
@@ -244,10 +288,12 @@ def test_medical_notes_are_shared_only_with_ticket_doctor_after_patient_opt_in(
     assigned_doctor = APIClient()
     assigned_doctor.force_authenticate(clinic['staff'])
     doctor_queue = assigned_doctor.get(
-        f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/"
+        f'/api/consultation-days/{clinic["consultation_day"].pk}/queue/'
     )
     assert doctor_queue.status_code == 200
-    assert doctor_queue.data[0]['shared_medical_conditions'] == patient.medical_conditions
+    assert (
+        doctor_queue.data[0]['shared_medical_conditions'] == patient.medical_conditions
+    )
 
     secretary = User.objects.create_user(
         username='queue-secretary', role=User.Role.SECRETARY, password='secretary-pass'
@@ -256,7 +302,7 @@ def test_medical_notes_are_shared_only_with_ticket_doctor_after_patient_opt_in(
     secretary_client = APIClient()
     secretary_client.force_authenticate(secretary)
     secretary_queue = secretary_client.get(
-        f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/"
+        f'/api/consultation-days/{clinic["consultation_day"].pk}/queue/'
     )
     assert secretary_queue.status_code == 200
     assert secretary_queue.data[0]['shared_medical_conditions'] is None
@@ -271,20 +317,20 @@ def test_medical_notes_are_shared_only_with_ticket_doctor_after_patient_opt_in(
     other_doctor_client = APIClient()
     other_doctor_client.force_authenticate(another_doctor)
     other_doctor_queue = other_doctor_client.get(
-        f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/"
+        f'/api/consultation-days/{clinic["consultation_day"].pk}/queue/'
     )
     assert other_doctor_queue.status_code == 200
     assert other_doctor_queue.data[0]['shared_medical_conditions'] is None
 
     sharing_update = patient_client.patch(
-        f"/api/tickets/{booking.data['id']}/medical-sharing/",
+        f'/api/tickets/{booking.data["id"]}/medical-sharing/',
         {'share_medical_conditions': False},
         format='json',
     )
     assert sharing_update.status_code == 200
     assert sharing_update.data['share_medical_conditions'] is False
     revoked_queue = assigned_doctor.get(
-        f"/api/consultation-days/{clinic['consultation_day'].pk}/queue/"
+        f'/api/consultation-days/{clinic["consultation_day"].pk}/queue/'
     )
     assert revoked_queue.data[0]['shared_medical_conditions'] is None
 
@@ -294,22 +340,34 @@ def test_medical_notes_are_shared_only_with_ticket_doctor_after_patient_opt_in(
     another_client = APIClient()
     another_client.force_authenticate(another_patient)
     denied = another_client.patch(
-        f"/api/tickets/{booking.data['id']}/medical-sharing/",
+        f'/api/tickets/{booking.data["id"]}/medical-sharing/',
         {'share_medical_conditions': True},
         format='json',
     )
     assert denied.status_code == 404
 
-    assert patient_client.patch(
-        f"/api/tickets/{booking.data['id']}/medical-sharing/",
-        {'share_medical_conditions': True},
-        format='json',
-    ).status_code == 200
-    assert assigned_doctor.post(f"/api/tickets/{booking.data['id']}/call/").status_code == 200
-    assert assigned_doctor.post(f"/api/tickets/{booking.data['id']}/start/").status_code == 200
-    assert assigned_doctor.post(f"/api/tickets/{booking.data['id']}/complete/").status_code == 200
+    assert (
+        patient_client.patch(
+            f'/api/tickets/{booking.data["id"]}/medical-sharing/',
+            {'share_medical_conditions': True},
+            format='json',
+        ).status_code
+        == 200
+    )
+    assert (
+        assigned_doctor.post(f'/api/tickets/{booking.data["id"]}/call/').status_code
+        == 200
+    )
+    assert (
+        assigned_doctor.post(f'/api/tickets/{booking.data["id"]}/start/').status_code
+        == 200
+    )
+    assert (
+        assigned_doctor.post(f'/api/tickets/{booking.data["id"]}/complete/').status_code
+        == 200
+    )
     finalized_update = patient_client.patch(
-        f"/api/tickets/{booking.data['id']}/medical-sharing/",
+        f'/api/tickets/{booking.data["id"]}/medical-sharing/',
         {'share_medical_conditions': False},
         format='json',
     )

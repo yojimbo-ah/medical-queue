@@ -49,6 +49,7 @@ class Clinic(models.Model):
     name = models.CharField(max_length=160)
     address = models.CharField(max_length=255)
     city = models.CharField(max_length=120, db_index=True)
+    profile_photo_public_id = models.CharField(max_length=255, blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -57,6 +58,15 @@ class Clinic(models.Model):
 
     def __str__(self):
         return f'{self.name} — {self.city}'
+
+
+class ClinicPhoto(models.Model):
+    clinic = models.ForeignKey(Clinic, on_delete=models.CASCADE, related_name='photos')
+    public_id = models.CharField(max_length=255, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('created_at', 'pk')
 
 
 class ClinicApplication(models.Model):
@@ -102,7 +112,9 @@ class ClinicApplication(models.Model):
 
 
 class ClinicMembership(models.Model):
-    clinic = models.ForeignKey(Clinic, on_delete=models.PROTECT, related_name='memberships')
+    clinic = models.ForeignKey(
+        Clinic, on_delete=models.PROTECT, related_name='memberships'
+    )
     user = models.ForeignKey(
         User, on_delete=models.PROTECT, related_name='clinic_memberships'
     )
@@ -231,7 +243,9 @@ class Ticket(models.Model):
     consultation_day = models.ForeignKey(
         ConsultationDay, on_delete=models.PROTECT, related_name='tickets'
     )
-    specialty = models.ForeignKey(Specialty, on_delete=models.PROTECT, related_name='tickets')
+    specialty = models.ForeignKey(
+        Specialty, on_delete=models.PROTECT, related_name='tickets'
+    )
     visit_reason = models.CharField(max_length=16, choices=VisitReason.choices)
     daily_number = models.PositiveIntegerField()
     status = models.CharField(

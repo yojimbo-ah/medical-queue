@@ -4,7 +4,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('medqueue', '0003_clinic_clinicapplication_clinicmembership_and_more'),
     ]
