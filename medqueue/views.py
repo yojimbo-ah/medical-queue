@@ -59,6 +59,7 @@ from medqueue.serializers import (
     OpenConsultationDayFilterSerializer,
     OpenConsultationDaySerializer,
     PatientRegistrationSerializer,
+    PatientTicketFilterSerializer,
     PatientTicketSerializer,
     ProfilePhotoUploadSerializer,
     ReviewDecisionSerializer,
@@ -571,18 +572,40 @@ class PatientTicketListCreateView(ListCreateAPIView):
     permission_classes = (IsPatient,)
 
     def get_queryset(self):
-        return Ticket.objects.filter(patient=self.request.user).select_related(
+        queryset = Ticket.objects.filter(patient=self.request.user).select_related(
             'consultation_day',
             'consultation_day__clinic',
             'consultation_day__doctor',
             'specialty',
-        )
+        ).order_by('-consultation_day__date', '-created_at', '-pk')
+        filters = PatientTicketFilterSerializer(data=self.request.query_params)
+        filters.is_valid(raise_exception=True)
+        values = filters.validated_data
+        if values.get('status'):
+            queryset = queryset.filter(status=values['status'])
+        if values.get('date_from'):
+            queryset = queryset.filter(consultation_day__date__gte=values['date_from'])
+        if values.get('date_to'):
+            queryset = queryset.filter(consultation_day__date__lte=values['date_to'])
+        doctor_query = values.get('doctor', '').strip()
+        if doctor_query:
+            for term in doctor_query.split():
+                queryset = queryset.filter(
+                    Q(consultation_day__doctor__first_name__icontains=term)
+                    | Q(consultation_day__doctor__last_name__icontains=term)
+                    | Q(consultation_day__doctor__username__icontains=term)
+                )
+        return queryset.distinct()
 
     def get_serializer_class(self):
         if self.request.method == 'POST':
             return TicketBookingSerializer
         return PatientTicketSerializer
 
+    @extend_schema(
+        parameters=[PatientTicketFilterSerializer],
+        responses=PatientTicketSerializer(many=True),
+    )
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)

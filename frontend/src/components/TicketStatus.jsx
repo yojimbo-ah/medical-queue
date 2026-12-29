@@ -22,6 +22,15 @@ function formatTime(value, locale) {
   }).format(new Date(value))
 }
 
+function formatDate(value, locale) {
+  if (!value) return '—'
+  return new Date(`${value}T12:00:00`).toLocaleDateString(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
 function TicketCard({ ticket, onChangeSharing, isUpdatingSharing }) {
   const { t, locale } = usePreferences()
   const terminal = ticket.status === 'TERMINE' || ticket.status === 'ABSENT'
@@ -39,6 +48,9 @@ function TicketCard({ ticket, onChangeSharing, isUpdatingSharing }) {
             <p className="mt-1 text-sm text-slate-500">
               {ticket.clinic_name || t('Cabinet')}
               {ticket.doctor_name ? ` · Dr. ${ticket.doctor_name}` : ''}
+            </p>
+            <p className="mt-1 text-xs font-medium text-slate-500">
+              {t('Visite du')} {formatDate(ticket.consultation_date, locale)}
             </p>
           </div>
           <span
@@ -119,6 +131,22 @@ export default function TicketStatus() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
   const [updatingTicketId, setUpdatingTicketId] = useState(null)
+  const [filters, setFilters] = useState({ status: '', dateFrom: '', dateTo: '', doctor: '' })
+  const [appliedFilters, setAppliedFilters] = useState({
+    status: '',
+    dateFrom: '',
+    dateTo: '',
+    doctor: '',
+  })
+
+  const queryString = new URLSearchParams(
+    Object.entries({
+      status: appliedFilters.status,
+      date_from: appliedFilters.dateFrom,
+      date_to: appliedFilters.dateTo,
+      doctor: appliedFilters.doctor,
+    }).filter(([, value]) => value),
+  ).toString()
 
   async function changeMedicalSharing(ticket) {
     setError('')
@@ -136,56 +164,147 @@ export default function TicketStatus() {
     }
   }
 
-  const loadTickets = useCallback(async (showLoading = false) => {
-    if (showLoading) setIsLoading(true)
-    try {
-      const result = await apiRequest('tickets/')
-      setTickets(result)
-      setError('')
-    } catch (requestError) {
-      setError(requestError.message || 'Impossible de récupérer vos tickets.')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
+  const loadTickets = useCallback(
+    async (showLoading = false) => {
+      if (showLoading) setIsLoading(true)
+      try {
+        const result = await apiRequest(`tickets/${queryString ? `?${queryString}` : ''}`)
+        setTickets(result)
+        setError('')
+      } catch (requestError) {
+        setError(requestError.message || 'Impossible de récupérer vos tickets.')
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    [queryString],
+  )
 
   useEffect(() => {
-    loadTickets(true)
+    loadTickets()
     const intervalId = window.setInterval(() => loadTickets(), 15000)
     return () => window.clearInterval(intervalId)
   }, [loadTickets])
+
+  function applyFilters(event) {
+    event.preventDefault()
+    setAppliedFilters(filters)
+  }
+
+  function clearFilters() {
+    const emptyFilters = { status: '', dateFrom: '', dateTo: '', doctor: '' }
+    setFilters(emptyFilters)
+    setAppliedFilters(emptyFilters)
+  }
+
+  const hasActiveFilters = Object.values(appliedFilters).some(Boolean)
 
   if (isLoading) return <Loading label="Recherche de vos tickets…" />
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-slate-600">
-          {t('Actualisation automatique toutes les 15 secondes.')}
+          {t('Historique conservé · actualisation toutes les 15 secondes.')}
         </p>
-        <button
-          className="button-secondary shrink-0"
-          type="button"
-          onClick={() => loadTickets(true)}
-        >
+        <button className="button-secondary shrink-0" type="button" onClick={() => loadTickets()}>
           {t('Actualiser')}
         </button>
       </div>
       <ErrorMessage>{error}</ErrorMessage>
+      <form
+        className="grid gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1.2fr_auto_auto] xl:items-end"
+        onSubmit={applyFilters}
+        aria-label={t('Filtres de tickets')}
+      >
+        <label className="form-label">
+          {t('État du ticket')}
+          <select
+            className="form-input"
+            value={filters.status}
+            onChange={(event) =>
+              setFilters((current) => ({ ...current, status: event.target.value }))
+            }
+          >
+            <option value="">{t('Tous les états')}</option>
+            {Object.entries(statusLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {t(label)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="form-label">
+          {t('À partir du')}
+          <input
+            className="form-input"
+            type="date"
+            value={filters.dateFrom}
+            max={filters.dateTo || undefined}
+            onChange={(event) =>
+              setFilters((current) => ({ ...current, dateFrom: event.target.value }))
+            }
+          />
+        </label>
+        <label className="form-label">
+          {t('Jusqu’au')}
+          <input
+            className="form-input"
+            type="date"
+            value={filters.dateTo}
+            min={filters.dateFrom || undefined}
+            onChange={(event) =>
+              setFilters((current) => ({ ...current, dateTo: event.target.value }))
+            }
+          />
+        </label>
+        <label className="form-label">
+          {t('Médecin')}
+          <input
+            className="form-input"
+            type="search"
+            value={filters.doctor}
+            placeholder={t('Nom du médecin')}
+            onChange={(event) =>
+              setFilters((current) => ({ ...current, doctor: event.target.value }))
+            }
+          />
+        </label>
+        <button className="button-primary" type="submit">
+          {t('Rechercher')}
+        </button>
+        <button
+          className="button-secondary"
+          type="button"
+          disabled={!hasActiveFilters && !Object.values(filters).some(Boolean)}
+          onClick={clearFilters}
+        >
+          {t('Effacer')}
+        </button>
+      </form>
       {tickets.length === 0 ? (
-        <EmptyState title="Aucun ticket pour le moment">
+        <EmptyState
+          title={hasActiveFilters ? 'Aucun ticket correspondant' : 'Aucun ticket pour le moment'}
+        >
           {t(
-            'Réservez une place dans la file pour suivre votre position et votre heure de passage estimée.',
+            hasActiveFilters
+              ? 'Essayez de modifier ou d’effacer les filtres de recherche.'
+              : 'Réservez une place dans la file pour suivre votre position et votre heure de passage estimée.',
           )}
         </EmptyState>
       ) : (
-        tickets.map((ticket) => (
-          <TicketCard
-            key={ticket.id}
-            ticket={ticket}
-            onChangeSharing={changeMedicalSharing}
-            isUpdatingSharing={updatingTicketId === ticket.id}
-          />
-        ))
+        <>
+          <p className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {tickets.length} {t(tickets.length === 1 ? 'ticket trouvé' : 'tickets trouvés')}
+          </p>
+          {tickets.map((ticket) => (
+            <TicketCard
+              key={ticket.id}
+              ticket={ticket}
+              onChangeSharing={changeMedicalSharing}
+              isUpdatingSharing={updatingTicketId === ticket.id}
+            />
+          ))}
+        </>
       )}
     </section>
   )

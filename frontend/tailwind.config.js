@@ -5,6 +5,7 @@ export default {
     extend: {
       colors: {
         ink: 'var(--color-ink)',
+        panel: 'var(--color-panel)',
         teal: '#087e80',
         mint: 'var(--color-mint)',
         paper: 'var(--color-paper)',

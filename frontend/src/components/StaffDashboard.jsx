@@ -532,7 +532,7 @@ export default function StaffDashboard() {
           )}
         </section>
 
-        <section className="flex flex-col justify-center rounded-3xl bg-ink p-6 text-white">
+        <section className="flex flex-col justify-center rounded-3xl bg-panel p-6 text-white">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-200">
             {t('En ce moment')}
           </p>

@@ -494,8 +494,29 @@ class TicketMedicalSharingSerializer(
     share_medical_conditions = serializers.BooleanField()
 
 
+class PatientTicketFilterSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=Ticket.Status.choices, required=False)
+    date_from = serializers.DateField(required=False)
+    date_to = serializers.DateField(required=False)
+    doctor = serializers.CharField(
+        required=False, allow_blank=True, max_length=100, trim_whitespace=True
+    )
+
+    def validate(self, attrs):
+        date_from = attrs.get('date_from')
+        date_to = attrs.get('date_to')
+        if date_from and date_to and date_from > date_to:
+            raise serializers.ValidationError(
+                {'date_to': 'The end date must be on or after the start date.'}
+            )
+        return attrs
+
+
 class PatientTicketSerializer(serializers.ModelSerializer):
     specialty_name = serializers.CharField(source='specialty.name', read_only=True)
+    consultation_date = serializers.DateField(
+        source='consultation_day.date', read_only=True
+    )
     clinic_name = serializers.CharField(
         source='consultation_day.clinic.name', read_only=True, allow_null=True
     )
@@ -508,6 +529,7 @@ class PatientTicketSerializer(serializers.ModelSerializer):
             'id',
             'public_reference',
             'consultation_day',
+            'consultation_date',
             'clinic_name',
             'doctor_name',
             'specialty_name',

@@ -1,3 +1,5 @@
+import os
+
 from gl_project import settings as base_settings
 
 BASE_DIR = base_settings.BASE_DIR
@@ -13,6 +15,13 @@ DATABASES = {
         'NAME': BASE_DIR / '.e2e-test.sqlite3',
     }
 }
+frontend_port = os.environ.get('MEDQUEUE_E2E_FRONTEND_PORT', '5173')
 CORS_ALLOWED_ORIGINS = list(
-    dict.fromkeys([*CORS_ALLOWED_ORIGINS, 'http://127.0.0.1:5173'])
+    dict.fromkeys(
+        [
+            *CORS_ALLOWED_ORIGINS,
+            f'http://127.0.0.1:{frontend_port}',
+            f'http://localhost:{frontend_port}',
+        ]
+    )
 )

@@ -20,7 +20,7 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 - Generate a QR code locally for each ticket and import the normalized specialty CSV with useful row-level validation errors.
 - Store clinic application attachments in Cloudinary; Cloudinary is media storage, not the Django/React application host.
 - Let active clinic staff manage a public clinic profile image and a small gallery of clinic photos stored in Cloudinary, separate from private application attachments.
-- Responsive React screens with separate navigation destinations, account profile/password settings, vivid but accessible motion, clear loading/error states, and a staff dashboard refreshed by polling.
+- Responsive React screens with separate navigation destinations, account profile/password settings, vivid but accessible motion, clear loading/error states, and a staff dashboard refreshed by polling; desktop navigation collapses to an icon rail until hover/focus, while mobile navigation opens in a sliding menu.
 - Let users switch the interface between English and French and between light and dark themes, saving preferences in the browser.
 - Ruff backend checks and Prettier frontend formatting, with unit and browser end-to-end tests run by GitHub Actions.
 - A root README with the required environment variables and practical local setup, run, test, and formatting instructions.
@@ -113,6 +113,7 @@ SpecialtyImport --> DjangoORM
 - Verify attachment type/size validation and storage behavior with Cloudinary mocked; confirm private attachment references are not exposed in public clinic results.
 - Verify clinic image type/size validation, Cloudinary behavior, active-member-only image management, public discovery visibility, and separation from private application attachments.
 - Verify profile-photo type/size validation and Cloudinary failures, account-only profile updates, future birth-date rejection, and per-ticket medical sharing/revocation; only the assigned doctor sees opted-in notes, never the secretary or another patient.
+- Verify the desktop sidebar expands on hover/focus and the mobile menu opens, closes on route selection, and supports Escape.
 
 # Delivery Steps
 
@@ -219,3 +220,16 @@ Users can switch the whole interface between English/French and light/dark theme
 - Localize the sign-in, patient, staff, booking, ticket, clinic-access, and account-settings screens in English and French.
 - Apply a coherent dark color scheme to all screens and form states while preserving existing light styling and reduced-motion behavior.
 - Add focused preference/localization coverage and run Prettier, frontend build, and the existing browser E2E test.
+
+### ✓ Step 17: Add patient ticket history and improve the doctor workspace
+Patients can find all of their retained tickets by status, date, and doctor, while doctors have clearer workspace navigation and queue controls.
+- Keep ticket history ownership-scoped and expose validated server-side status, date-range, and doctor filters without deleting tickets.
+- Add patient ticket-history controls, useful empty states, and clear visit details for both active and completed/absent tickets.
+- Improve doctor navigation and staff workspace menus while preserving role-aware clinic and queue access.
+- Add API/UI regression coverage and run Ruff, pytest, Prettier, the frontend build, and browser E2E checks.
+
+### ✓ Step 18: Refine desktop sidebar layout
+Keep the desktop sidebar visually centered and ensure it never covers workspace content when expanded.
+- Reserve sidebar width in the desktop workspace layout and center the collapsed navigation controls.
+- Verify expanded/collapsed behavior at desktop widths and preserve the mobile drawer behavior.
+- Run frontend formatting/build checks and browser E2E coverage.

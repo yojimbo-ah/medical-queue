@@ -50,6 +50,20 @@ const englishTranslations = {
   File: 'Queue',
   'Accès aux cabinets': 'Clinic access',
   Cabinets: 'Clinics',
+  'Tableau médecin': 'Doctor dashboard',
+  'Mon cabinet & équipe': 'My clinic & team',
+  'Profil médical': 'Medical profile',
+  'MENU MÉDECIN': 'DOCTOR MENU',
+  'MENU SECRÉTARIAT': 'SECRETARY MENU',
+  'Mon cabinet et mon équipe': 'My clinic and team',
+  'Gérez votre équipe, vos demandes et vos journées de consultation.':
+    'Manage your team, requests, and consultation days.',
+  'Votre espace de consultation': 'Your consultation workspace',
+  'Pilotez vos journées, suivez la file et consultez les informations partagées par vos patients.':
+    'Manage your days, follow the queue, and review information shared by your patients.',
+  'Profil & sécurité': 'Profile & security',
+  'Mettez à jour vos coordonnées et sécurisez votre compte.':
+    'Update your contact details and secure your account.',
   'Votre suivi': 'Your queue updates',
   'Vos tickets, en un coup d’œil': 'Your tickets at a glance',
   'Suivez votre position et votre heure de passage estimée. La file s’actualise automatiquement.':
@@ -90,6 +104,8 @@ const englishTranslations = {
   'Vos informations restent protégées.': 'Your information stays protected.',
   'Une expérience plus humaine, chaque jour.': 'A more human experience, every day.',
   'Ouvrir les paramètres du compte': 'Open account settings',
+  'Ouvrir le menu': 'Open navigation menu',
+  'Fermer le menu': 'Close navigation menu',
   'Mon compte': 'My account',
   Déconnexion: 'Sign out',
   'Votre temps compte. Prenez soin de vous.': 'Your time matters. Take care of yourself.',
@@ -214,6 +230,22 @@ const englishTranslations = {
   'Réservation…': 'Booking…',
   'Confirmer mon ticket': 'Confirm my ticket',
   'Actualisation automatique toutes les 15 secondes.': 'Automatically refreshes every 15 seconds.',
+  'Historique conservé · actualisation toutes les 15 secondes.':
+    'Ticket history is retained · refreshes every 15 seconds.',
+  'Filtres de tickets': 'Ticket filters',
+  'État du ticket': 'Ticket status',
+  'Tous les états': 'All statuses',
+  'À partir du': 'From date',
+  'Jusqu’au': 'To date',
+  'Nom du médecin': 'Doctor name',
+  Rechercher: 'Search',
+  Effacer: 'Clear',
+  'Aucun ticket correspondant': 'No matching tickets',
+  'Essayez de modifier ou d’effacer les filtres de recherche.':
+    'Try changing or clearing your search filters.',
+  'ticket trouvé': 'ticket found',
+  'tickets trouvés': 'tickets found',
+  'Visite du': 'Visit date:',
   Actualiser: 'Refresh',
   'Aucun ticket pour le moment': 'No tickets yet',
   'Réservez une place dans la file pour suivre votre position et votre heure de passage estimée.':

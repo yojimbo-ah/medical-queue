@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import AccountSettings from './components/AccountSettings.jsx'
 import BookingForm from './components/BookingForm.jsx'
@@ -101,6 +101,12 @@ const staffPages = [
   { id: 'settings', label: 'Paramètres du compte', shortLabel: 'Compte', icon: 'settings' },
 ]
 
+const doctorPages = [
+  { id: 'queue', label: 'Tableau médecin', shortLabel: 'Tableau', icon: 'queue' },
+  { id: 'clinic-access', label: 'Mon cabinet & équipe', shortLabel: 'Mon cabinet', icon: 'clinic' },
+  { id: 'settings', label: 'Profil médical', shortLabel: 'Profil', icon: 'settings' },
+]
+
 function NavigationIcon({ name }) {
   const paths = {
     calendar: (
@@ -149,28 +155,25 @@ function NavigationIcon({ name }) {
   )
 }
 
-function WorkspaceNavigation({ pages, activePage, mobile = false }) {
+function WorkspaceNavigation({ pages, activePage, onNavigate, linksEnabled = true }) {
   const { t } = usePreferences()
   return (
-    <nav
-      className={mobile ? 'mobile-navigation' : 'space-y-2'}
-      aria-label={t(mobile ? 'Navigation principale' : 'Pages de l’espace')}
-    >
+    <nav className="space-y-2" aria-label={t('Pages de l’espace')}>
       {pages.map((item) => (
         <a
           key={item.id}
           className={`nav-link ${activePage === item.id ? 'nav-link-active' : ''}`}
           href={`#/${item.id}`}
           aria-current={activePage === item.id ? 'page' : undefined}
-          title={mobile ? t(item.label) : undefined}
+          title={t(item.label)}
+          tabIndex={linksEnabled ? undefined : -1}
+          onClick={onNavigate}
         >
           <NavigationIcon name={item.icon} />
-          <span>{t(mobile ? item.shortLabel : item.label)}</span>
-          {!mobile && (
-            <span className="nav-arrow" aria-hidden="true">
-              ↗
-            </span>
-          )}
+          <span className="nav-link-label">{t(item.label)}</span>
+          <span className="nav-arrow" aria-hidden="true">
+            ↗
+          </span>
         </a>
       ))}
     </nav>
@@ -303,7 +306,7 @@ function StaffWorkspace({ role, page }) {
       <>
         <PageHeading
           eyebrow="Espace personnel"
-          title="Vos paramètres"
+          title={role === 'DOCTOR' ? 'Profil & sécurité' : 'Vos paramètres'}
           description="Mettez à jour vos coordonnées et sécurisez votre compte."
         />
         <AccountSettings />
@@ -315,8 +318,12 @@ function StaffWorkspace({ role, page }) {
       <>
         <PageHeading
           eyebrow="Votre réseau professionnel"
-          title="Accès aux cabinets"
-          description="Rejoignez une équipe ou gérez les demandes d’accès de votre cabinet."
+          title={role === 'DOCTOR' ? 'Mon cabinet et mon équipe' : 'Accès aux cabinets'}
+          description={
+            role === 'DOCTOR'
+              ? 'Gérez votre équipe, vos demandes et vos journées de consultation.'
+              : 'Rejoignez une équipe ou gérez les demandes d’accès de votre cabinet.'
+          }
         />
         <StaffClinicAccess role={role} />
       </>
@@ -326,8 +333,12 @@ function StaffWorkspace({ role, page }) {
     <>
       <PageHeading
         eyebrow={role === 'DOCTOR' ? 'Espace médecin' : 'Espace secrétariat'}
-        title="La file, sous contrôle"
-        description="Gardez une vue claire sur les passages et accompagnez chaque patient au bon moment."
+        title={role === 'DOCTOR' ? 'Votre espace de consultation' : 'La file, sous contrôle'}
+        description={
+          role === 'DOCTOR'
+            ? 'Pilotez vos journées, suivez la file et consultez les informations partagées par vos patients.'
+            : 'Gardez une vue claire sur les passages et accompagnez chaque patient au bon moment.'
+        }
         badge="Mise à jour en direct"
       />
       <StaffDashboard />
@@ -338,35 +349,122 @@ function StaffWorkspace({ role, page }) {
 function WorkspaceShell({ role, activePage, children }) {
   const { logout } = useAuth()
   const { t } = usePreferences()
-  const pages = role === 'PATIENT' ? patientPages : staffPages
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const mobileMenuButtonRef = useRef(null)
+  const mobileSidebarRef = useRef(null)
+  const pages = role === 'PATIENT' ? patientPages : role === 'DOCTOR' ? doctorPages : staffPages
+  const menuLabel =
+    role === 'DOCTOR'
+      ? 'MENU MÉDECIN'
+      : role === 'SECRETARY'
+        ? 'MENU SECRÉTARIAT'
+        : 'MENU PRINCIPAL'
+
+  const closeMobileMenu = () => {
+    setMobileMenuOpen(false)
+    mobileMenuButtonRef.current?.focus()
+  }
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+
+    const drawer = mobileSidebarRef.current
+    drawer?.querySelector('.nav-link')?.focus()
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false)
+        mobileMenuButtonRef.current?.focus()
+        return
+      }
+
+      if (event.key !== 'Tab' || !drawer) return
+      const focusable = Array.from(
+        drawer.querySelectorAll('a[href]:not([tabindex="-1"]), button:not([disabled])'),
+      )
+      if (focusable.length === 0) return
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [mobileMenuOpen])
+
+  const renderBrandLockup = (onClick, linksEnabled = true) => (
+    <a
+      className="brand-lockup"
+      href={`#/${role === 'PATIENT' ? 'book' : 'queue'}`}
+      onClick={onClick}
+      tabIndex={linksEnabled ? undefined : -1}
+    >
+      <BrandMark />
+      <span>
+        <strong>DZ-MedQueue</strong>
+        <small>{t('Votre temps compte.')}</small>
+      </span>
+    </a>
+  )
+
+  const renderSidebarContent = (onNavigate, linksEnabled = true) => (
+    <>
+      <div className="sidebar-caption">{t(menuLabel)}</div>
+      <WorkspaceNavigation
+        pages={pages}
+        activePage={activePage}
+        onNavigate={onNavigate}
+        linksEnabled={linksEnabled}
+      />
+      <div className="sidebar-note">
+        <span className="online-dot" aria-hidden="true" />
+        <div>
+          <strong>{t('Votre espace est prêt')}</strong>
+          <p>{t('Vos informations restent protégées.')}</p>
+        </div>
+      </div>
+      <div className="sidebar-footer">{t('Une expérience plus humaine, chaque jour.')}</div>
+    </>
+  )
 
   return (
     <div className="workspace-shell">
-      <aside className="workspace-sidebar">
-        <a className="brand-lockup" href={`#/${role === 'PATIENT' ? 'book' : 'queue'}`}>
-          <BrandMark />
-          <span>
-            <strong>DZ-MedQueue</strong>
-            <small>{t('Votre temps compte.')}</small>
-          </span>
-        </a>
-        <div className="sidebar-caption">{t('MENU PRINCIPAL')}</div>
-        <WorkspaceNavigation pages={pages} activePage={activePage} />
-        <div className="sidebar-note">
-          <span className="online-dot" aria-hidden="true" />
-          <div>
-            <strong>{t('Votre espace est prêt')}</strong>
-            <p>{t('Vos informations restent protégées.')}</p>
-          </div>
-        </div>
-        <div className="sidebar-footer">{t('Une expérience plus humaine, chaque jour.')}</div>
+      <aside className="workspace-sidebar" aria-label={t(menuLabel)}>
+        {renderBrandLockup()}
+        {renderSidebarContent()}
       </aside>
 
       <div className="workspace-main">
         <header className="workspace-topbar">
-          <div className="mobile-brand">
-            <BrandMark />
-            <span>DZ-MedQueue</span>
+          <div className="mobile-header">
+            <button
+              ref={mobileMenuButtonRef}
+              className="mobile-menu-toggle"
+              type="button"
+              aria-label={t(mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu')}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation-drawer"
+              onClick={() => setMobileMenuOpen((isOpen) => !isOpen)}
+            >
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                {mobileMenuOpen ? (
+                  <path d="m6 6 12 12M18 6 6 18" />
+                ) : (
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                )}
+              </svg>
+            </button>
+            <div className="mobile-brand">
+              <BrandMark />
+              <span>DZ-MedQueue</span>
+            </div>
           </div>
           <div className="topbar-context">
             <span className="topbar-dot" /> {t('Espace')}{' '}
@@ -396,7 +494,46 @@ function WorkspaceShell({ role, activePage, children }) {
           </footer>
         </main>
       </div>
-      <WorkspaceNavigation pages={pages} activePage={activePage} mobile />
+      <div
+        className={`mobile-menu-layer ${mobileMenuOpen ? 'mobile-menu-layer-open' : ''}`}
+        aria-hidden={!mobileMenuOpen}
+      >
+        {mobileMenuOpen && (
+          <button
+            className="mobile-menu-backdrop"
+            type="button"
+            aria-label={t('Fermer le menu')}
+            tabIndex={-1}
+            onClick={closeMobileMenu}
+          />
+        )}
+        <aside
+          ref={mobileSidebarRef}
+          id="mobile-navigation-drawer"
+          className="mobile-sidebar"
+          role={mobileMenuOpen ? 'dialog' : undefined}
+          aria-modal={mobileMenuOpen || undefined}
+          aria-label={t(menuLabel)}
+        >
+          <div className="mobile-sidebar-header">
+            {renderBrandLockup(closeMobileMenu, mobileMenuOpen)}
+            <button
+              className="mobile-sidebar-close"
+              type="button"
+              aria-label={t('Fermer le menu')}
+              tabIndex={mobileMenuOpen ? undefined : -1}
+              onClick={closeMobileMenu}
+            >
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+          <div className="mobile-sidebar-content">
+            {renderSidebarContent(closeMobileMenu, mobileMenuOpen)}
+          </div>
+        </aside>
+      </div>
     </div>
   )
 }

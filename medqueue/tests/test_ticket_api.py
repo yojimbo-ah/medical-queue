@@ -4,7 +4,7 @@ import pytest
 from django.utils import timezone as django_timezone
 from rest_framework.test import APIClient
 
-from medqueue.models import ClinicMembership, Ticket, User
+from medqueue.models import ClinicMembership, ConsultationDay, Ticket, User
 
 
 @pytest.mark.django_db
@@ -138,6 +138,70 @@ def test_patient_books_and_can_only_read_their_own_ticket(medqueue_clinic):
     assert patient_client.get(f'/api/tickets/{ticket_id}/').data['queue_position'] == 2
     assert another_client.get(f'/api/tickets/{ticket_id}/').status_code == 404
     assert len(another_client.get('/api/tickets/').data) == 1
+
+
+@pytest.mark.django_db
+def test_patient_ticket_history_filters_by_status_date_and_doctor(medqueue_clinic):
+    clinic = medqueue_clinic
+    other_doctor = User.objects.create_user(
+        username='history.doctor',
+        first_name='Maya',
+        last_name='Rami',
+        role=User.Role.DOCTOR,
+    )
+    older_day = ConsultationDay.objects.create(
+        assigned_staff=other_doctor,
+        clinic=clinic['clinic'],
+        doctor=other_doctor,
+        date=django_timezone.localdate() - timedelta(days=14),
+    )
+    absent_ticket = Ticket.objects.create(
+        patient=clinic['patient'],
+        consultation_day=clinic['consultation_day'],
+        specialty=clinic['specialty'],
+        visit_reason=Ticket.VisitReason.CONTROLE,
+        daily_number=1,
+        status=Ticket.Status.ABSENT,
+    )
+    completed_ticket = Ticket.objects.create(
+        patient=clinic['patient'],
+        consultation_day=older_day,
+        specialty=clinic['specialty'],
+        visit_reason=Ticket.VisitReason.CONSULTATION,
+        daily_number=1,
+        status=Ticket.Status.TERMINE,
+    )
+    client = APIClient()
+    client.force_authenticate(clinic['patient'])
+
+    history = client.get('/api/tickets/')
+    assert history.status_code == 200
+    assert [ticket['id'] for ticket in history.data] == [
+        absent_ticket.pk,
+        completed_ticket.pk,
+    ]
+    assert history.data[0]['consultation_date'] == str(clinic['consultation_day'].date)
+
+    filtered = client.get(
+        '/api/tickets/',
+        {
+            'status': Ticket.Status.TERMINE,
+            'date_from': str(older_day.date),
+            'date_to': str(older_day.date),
+            'doctor': 'maya rami',
+        },
+    )
+    assert filtered.status_code == 200
+    assert [ticket['id'] for ticket in filtered.data] == [completed_ticket.pk]
+
+    invalid_range = client.get(
+        '/api/tickets/',
+        {
+            'date_from': str(clinic['consultation_day'].date),
+            'date_to': str(older_day.date),
+        },
+    )
+    assert invalid_range.status_code == 400
 
 
 @pytest.mark.django_db
