@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-
+import clinicIllustration from './clinic.png'
+import './LoginPage.css'
+import PatientDashboard from './PatientDashboard'
 import AccountSettings from './components/AccountSettings.jsx'
 import BookingForm from './components/BookingForm.jsx'
 import LoginForm from './components/LoginForm.jsx'
@@ -27,64 +29,92 @@ function LoginPage() {
   const { t } = usePreferences()
 
   return (
-    <main className="login-page min-h-screen px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mx-auto mb-4 flex max-w-6xl justify-end">
-        <PreferencesControls />
-      </div>
-      <div className="login-card mx-auto grid min-h-[min(760px,calc(100vh-5rem))] max-w-6xl overflow-hidden rounded-[2rem] bg-white shadow-soft lg:grid-cols-[1.05fr_.95fr]">
-        <section className="login-hero relative flex flex-col justify-between overflow-hidden p-8 text-white sm:p-12">
-          <div className="login-orb login-orb-one absolute -right-24 -top-20 h-80 w-80 rounded-full border border-white/10" />
-          <div className="login-orb login-orb-two absolute -right-4 top-8 h-56 w-56 rounded-full border border-white/10" />
-          <div className="relative flex items-center gap-3">
-            <BrandMark />
-            <div>
-              <p className="font-display text-lg font-semibold">DZ-MedQueue</p>
-              <p className="text-xs text-white/60">{t('Votre temps compte.')}</p>
-            </div>
+    <main className="login">
+      <section className="login-hero">
+        <div className="logo">
+          <span className="logo-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 12h4l2-5 4 10 2-5h6" />
+            </svg>
+          </span>
+          <span className="logo-text">DZ-Med<b>Queue</b></span>
+        </div>
+        <p className="badge">● {t('CLINIC QUEUE MANAGEMENT')}</p>
+        <h1>
+          {t('Moins d’attente.')}
+          <br />
+          <em>{t('Plus de sérénité.')}</em>
+        </h1>
+        <p>
+          {t(
+            'Réservez votre ticket à distance et suivez votre passage au cabinet, sans attendre sur place.',
+          )}
+        </p>
+
+        <img src={clinicIllustration} alt="" />
+
+        <div className="hero-steps">
+          <div className="hero-step">
+            <span className="hero-step-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="M4 7a2 2 0 0 0 0 4v2a2 2 0 0 0 0 4h16v-4a2 2 0 0 1 0-4V5H4v2Z" />
+                <path d="M13 8v1M13 12v1M13 16v1" />
+              </svg>
+            </span>
+            <span><b>1.</b> {t('Check in')}</span>
           </div>
-          <div className="relative my-16 max-w-lg">
-            <p className="mb-4 text-xs font-bold uppercase tracking-[0.22em] text-teal-200">
-              {t('La file, en toute simplicité')}
-            </p>
-            <h1 className="font-display text-4xl font-semibold leading-tight sm:text-5xl">
-              {t('Moins d’attente. Plus de sérénité.')}
-            </h1>
-            <p className="mt-5 max-w-md text-base leading-7 text-white/70">
-              {t(
-                'Réservez votre ticket à distance et suivez votre passage au cabinet, sans attendre sur place.',
-              )}
-            </p>
+
+          <div className="hero-step">
+            <span className="hero-step-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            </span>
+            <span><b>2.</b> {t('Track your turn')}</span>
           </div>
-          <p className="relative text-xs text-white/45">
-            {t('Une expérience simple pour les patients et les équipes médicales.')}
+
+          <div className="hero-step">
+            <span className="hero-step-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="M6 3v6a6 6 0 0 0 12 0V3" />
+                <path d="M12 15v3a3 3 0 0 0 6 0v-2" />
+                <circle cx="18" cy="14" r="2" />
+              </svg>
+            </span>
+            <span><b>3.</b> {t('Get seen')}</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="login-panel">
+        <div className="w-full max-w-[525px]">
+          <div className="mb-4 flex justify-end">
+            <PreferencesControls />
+          </div>
+          <h2>{t(isRegistering ? 'Créez votre compte' : 'Welcome back')}</h2>
+          <p className="mb-6 mt-2 text-sm leading-6 text-slate-500">
+            {t(
+              isRegistering
+                ? 'Inscrivez-vous avec votre e-mail et réservez directement votre visite.'
+                : 'Connectez-vous avec votre e-mail ou votre nom d’utilisateur.',
+            )}
           </p>
-        </section>
-        <section className="login-form-side flex items-center px-6 py-10 sm:px-12 lg:px-14">
-          <div className="mx-auto w-full max-w-sm">
-            <p className="text-sm font-semibold text-teal">
-              {t(isRegistering ? 'Nouveau patient' : 'Bienvenue')}
-            </p>
-            <h2 className="mt-2 font-display text-3xl font-semibold text-ink">
-              {t(isRegistering ? 'Créez votre compte' : 'Connectez-vous')}
-            </h2>
-            <p className="mb-8 mt-2 text-sm leading-6 text-slate-500">
-              {t(
-                isRegistering
-                  ? 'Inscrivez-vous avec votre e-mail et réservez directement votre visite.'
-                  : 'Connectez-vous avec votre e-mail ou votre nom d’utilisateur.',
-              )}
-            </p>
-            {isRegistering ? <RegistrationForm /> : <LoginForm />}
+
+          {isRegistering ? <RegistrationForm /> : <LoginForm />}
+
+          <p className="register">
+            {t(isRegistering ? 'Déjà inscrit ?' : 'Nouveau sur DZ-MedQueue ?')}{' '}
             <button
-              className="button-secondary mt-4 w-full"
               type="button"
+              className="link"
               onClick={() => setIsRegistering((current) => !current)}
             >
               {t(isRegistering ? 'J’ai déjà un compte' : 'Créer un compte patient')}
             </button>
-          </div>
-        </section>
-      </div>
+          </p>
+        </div>
+      </section>
     </main>
   )
 }
@@ -199,104 +229,6 @@ function PageHeading({ eyebrow, title, description, badge }) {
         </span>
       )}
     </div>
-  )
-}
-
-function PatientWorkspace({ page }) {
-  const { t } = usePreferences()
-  if (page === 'tickets') {
-    return (
-      <>
-        <PageHeading
-          eyebrow="Votre suivi"
-          title="Vos tickets, en un coup d’œil"
-          description="Suivez votre position et votre heure de passage estimée. La file s’actualise automatiquement."
-          badge="Actualisation automatique"
-        />
-        <div className="surface-card page-enter p-5 sm:p-7">
-          <TicketStatus />
-        </div>
-      </>
-    )
-  }
-  if (page === 'settings') {
-    return (
-      <>
-        <PageHeading
-          eyebrow="Espace personnel"
-          title="Vos paramètres"
-          description="Gérez vos coordonnées et la sécurité de votre compte."
-        />
-        <AccountSettings />
-      </>
-    )
-  }
-  return (
-    <>
-      <PageHeading
-        eyebrow="Espace patient"
-        title="Prenez soin de votre temps"
-        description="Trouvez votre cabinet, choisissez votre médecin et réservez une place sans patienter sur place."
-        badge="Simplement, à votre rythme"
-      />
-      <div className="booking-layout page-enter">
-        <section className="surface-card p-5 sm:p-7">
-          <div className="mb-6 flex items-start gap-4">
-            <div className="section-icon" aria-hidden="true">
-              <NavigationIcon name="calendar" />
-            </div>
-            <div>
-              <h2 className="font-display text-xl font-semibold text-ink">
-                {t('Préparez votre visite')}
-              </h2>
-              <p className="mt-1 text-sm leading-6 text-slate-500">
-                {t('Quelques étapes suffisent pour réserver votre passage.')}
-              </p>
-            </div>
-          </div>
-          <BookingForm
-            onBooked={() => {
-              window.location.hash = '#/tickets'
-            }}
-          />
-        </section>
-        <aside className="booking-aside">
-          <div className="welcome-card">
-            <span className="welcome-sparkle" aria-hidden="true">
-              ✦
-            </span>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/65">
-              {t('Un peu de sérénité')}
-            </p>
-            <h2 className="mt-3 font-display text-2xl font-semibold leading-tight text-white">
-              {t('Vous avancez à votre rythme.')}
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-white/75">
-              {t(
-                'Votre ticket vous accompagne. Consultez votre position à tout moment, sans rester dans la salle d’attente.',
-              )}
-            </p>
-          </div>
-          <div className="surface-card p-5">
-            <p className="text-sm font-semibold text-ink">{t('Comment ça marche ?')}</p>
-            <ol className="mt-4 space-y-3 text-sm text-slate-600">
-              <li className="guide-step">
-                <span>1</span> {t('Choisissez un cabinet')}
-              </li>
-              <li className="guide-step">
-                <span>2</span> {t('Trouvez votre médecin')}
-              </li>
-              <li className="guide-step">
-                <span>3</span> {t('Choisissez une journée et un motif')}
-              </li>
-              <li className="guide-step">
-                <span>4</span> {t('Suivez votre ticket depuis votre espace')}
-              </li>
-            </ol>
-          </div>
-        </aside>
-      </div>
-    </>
   )
 }
 
@@ -543,7 +475,7 @@ function readPageFromHash() {
 }
 
 export default function App() {
-  const { accessToken, role } = useAuth()
+  const { accessToken, role, user, logout } = useAuth()
   const [page, setPage] = useState(readPageFromHash)
 
   useEffect(() => {
@@ -564,13 +496,19 @@ export default function App() {
 
   if (!accessToken) return <LoginPage />
 
+  if (role === 'PATIENT') {
+    return (
+      <PatientDashboard
+        userName={user?.email || 'Patient'}
+        userInitials={(user?.email || 'P')[0].toUpperCase()}
+        onLogout={logout}
+      />
+    )
+  }
+
   return (
     <WorkspaceShell role={role} activePage={page}>
-      {role === 'PATIENT' ? (
-        <PatientWorkspace page={page} />
-      ) : (
-        <StaffWorkspace role={role} page={page} />
-      )}
+      <StaffWorkspace role={role} page={page} />
     </WorkspaceShell>
   )
 }

@@ -1,0 +1,36 @@
+.dash { display: grid; grid-template-columns: 300px 1fr; min-height: 100vh;
+  background: #f7f9f8; color: #173127; font-family: Inter, system-ui, sans-serif; }
+.dash * { box-sizing: border-box; }
+.dash small { display: block; font-size: 14px; font-weight: 400; color: #567067; }
+.dash aside { display: flex; flex-direction: column; gap: 24px; padding: 24px 18px;
+  background: #fff; border-right: 1px solid #e3ebe7; }
+.brand { font-size: 28px; font-weight: 700; }
+.brand b { color: #186b4e; }
+.clinic { padding: 16px; border: 1px solid #e3ebe7; border-radius: 12px; font-weight: 600; }
+.dash nav { display: grid; gap: 6px; }
+.dash aside button { padding: 16px; border: 0; border-radius: 10px; background: none;
+  text-align: left; font: inherit; color: #43594f; cursor: pointer; }
+.dash aside button.active, .dash aside button:hover { background: #e6f4ed; color: #173127; font-weight: 600; }
+.dash .help { margin-top: auto; }
+.dash header { display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 16px 40px; background: #fff; border-bottom: 1px solid #e3ebe7; }
+.user { display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: center; font-weight: 600; }
+.user i { grid-row: span 2; width: 40px; line-height: 40px; text-align: center;
+  border-radius: 50%; background: #e6f4ed; font-style: normal; }
+.dash main { padding: 32px 40px; }
+.title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; }
+.dash h1 { margin: 0; font-size: 46px; letter-spacing: -0.04em; }
+.date { padding: 12px 18px; background: #fff; border: 1px solid #e3ebe7; border-radius: 10px; }
+.banner { margin: 24px 0; padding: 36px; border: 1px solid #cdeadd; border-radius: 18px; background: #e8f6ef; }
+.banner h2 { margin: 0; font-size: 40px; letter-spacing: -0.03em; }
+.primary { padding: 16px 24px; border: 0; border-radius: 10px; background: #186b4e;
+  color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.primary:hover { background: #125640; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; }
+.stats article, .list { padding: 24px; background: #fff; border: 1px solid #e3ebe7; border-radius: 18px; }
+.stats strong { display: block; margin: 14px 0; font-size: 34px; }
+.list { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: 24px; }
+@media (max-width: 850px) {
+  .dash { grid-template-columns: 1fr; }
+  .dash header, .dash main { padding: 20px; }
+}
