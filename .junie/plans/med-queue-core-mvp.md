@@ -26,7 +26,8 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 - A root README with the required environment variables and practical local setup, run, test, and formatting instructions.
 
 ### Deferred
-- Production frontend/backend hosting, Arabic/RTL UI, WebSockets, six UML diagrams, ADR, sprint reports, public Kanban, slide outline, and defense exercises. These can be planned after the core flow is working.
+- Production deployment itself and creating/publishing the public Kanban board remain deferred until the team has selected providers and supplied project access/details.
+- Course documentation must stay code-aligned; deployment, team, contribution, sprint-history, and public-board details remain placeholders until verified.
 
 ### Acceptance Criteria
 - Patients cannot access staff queue actions or other patients’ ticket details; staff-only actions are enforced on the server.
@@ -43,10 +44,17 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 - GitHub Actions runs backend unit/API tests, Ruff, frontend formatting checks/build, and browser end-to-end tests on pushes and pull requests.
 - The README provides reproducible local environment setup, database migration, demo seeding, app startup, and test commands.
 
+### Documentation Follow-up Scope
+- Keep the root README as the contributor and project entry point, adding only course-required details that are currently missing and placeholders for information the team has not supplied.
+- Add `docs/PROJECT_GUIDE.md` to explain the implemented architecture, main role-based workflows, queue business rules, privacy boundaries, and links to the API reference.
+- Add `docs/DEPLOYMENT.md` with a free-tier deployment procedure and environment-variable checklist, clearly distinguishing the intended setup from what has actually been deployed.
+- Add the six course-required UML diagrams, an ADR, sprint-report templates, and defense preparation notes, all grounded in current code and with unknown team-provided details marked as pending.
+- Deliver a readable PDF dossier together with editable LaTeX source; do not claim a live deployment or create/publish an external Kanban board without the team's details and access.
+
 # Technical Design
 
 ### Current Implementation
-The repository is a Django 4.2 starter. `gl_project/settings.py` has only Django contrib apps, SQLite configuration, a hardcoded development `SECRET_KEY`, and a configured root `templates` directory. `gl_project/urls.py` exposes only `/admin/`; `pyproject.toml` currently depends only on Django. There are no existing feature apps, models, API, or frontend patterns.
+The repository is a Django 4.2 + Django REST Framework backend and React/Vite frontend. Core domain models and queue workflows live in `medqueue/models.py` and `medqueue/services.py`; API routes and validation are in `medqueue/views.py`, `medqueue/serializers.py`, and `medqueue/urls.py`. `gl_project/settings.py` configures JWT, Argon2, CORS, environment-based settings, local SQLite by default, optional PostgreSQL through `DATABASE_URL`, and Cloudinary credentials. Swagger UI is exposed at `/docs/` and the OpenAPI schema at `/api/schema/`; `.github/workflows/ci.yml` runs automated checks. The root `README.md` already documents local setup, environment variables, test commands, and CI, but there is no `docs/` directory and no production deployment is currently documented as completed.
 
 ### Key Decisions
 - Use Django REST Framework for a thin REST API and React/Vite for the separate client, as selected; keep state in React Context API and style with Tailwind CSS rather than adding a state library or component framework.
@@ -58,6 +66,12 @@ The repository is a Django 4.2 starter. `gl_project/settings.py` has only Django
 - Use Cloudinary only for doctor-submitted application attachments, with credentials in environment variables and private/signed access for reviewers; do not treat it as the frontend or backend host.
 - Store profile photos in Cloudinary as media; keep medical-condition notes in the private patient profile and expose them only to the assigned doctor for tickets where the patient explicitly enabled sharing.
 - Store approved clinic profile/gallery images in a distinct public Cloudinary media workflow; clinic membership permissions control management, and private application attachments remain isolated.
+
+### Documentation Approach
+- Treat the running code, settings, migrations, tests, and generated OpenAPI schema as the source of truth; explain behavior without duplicating every endpoint contract already available through Swagger at `/docs/`.
+- Keep `README.md` as the short entry point; put domain/architecture guidance in `docs/PROJECT_GUIDE.md` and free-tier deployment instructions in `docs/DEPLOYMENT.md`.
+- Use explicit placeholders for team names, live URLs, and the Kanban URL until supplied; describe the frontend hosting provider as undecided and do not imply Render, Neon, or Cloudinary deployments are already active.
+- Keep the diagrams and course artifacts code-aligned; identify diagrams that show intended deployment rather than current deployed infrastructure.
 
 ### Data Models / API Contracts
 - `User`: Django auth user with a role; staff operations accept secretary/doctor roles and patient ticket reads are ownership-scoped.
@@ -99,6 +113,7 @@ SpecialtyImport --> DjangoORM
 - Add deterministic pytest tests for the service logic, with no production database dependency for pure queue-rule tests.
 - Add Django REST Framework API integration tests against a test database for authentication, permissions, booking, and staff actions.
 - Validate the React client with the available project checks/build and manually exercised flows through its API-facing screens.
+- Check new documentation links and commands against the repository; verify stated environment-variable names against `.env.example` files and ensure deployed/live values are clearly marked as pending rather than fabricated.
 
 ### Key Scenarios
 - Verify FIFO ordering for ordinary tickets, urgent-first ordering, and ETA recalculation for 10-minute control and 20-minute consultation tickets.
@@ -233,3 +248,44 @@ Keep the desktop sidebar visually centered and ensure it never covers workspace 
 - Reserve sidebar width in the desktop workspace layout and center the collapsed navigation controls.
 - Verify expanded/collapsed behavior at desktop widths and preserve the mobile drawer behavior.
 - Run frontend formatting/build checks and browser E2E coverage.
+
+### ✓ Step 19: Align the README with the course project brief
+The README remains the concise entry point and covers the project facts needed to orient contributors and reviewers.
+- Preserve its existing local setup, environment, seed, test, and CI instructions; verify every command and link against the repository.
+- Add the course-required team-member, live URL, public Kanban, and per-role demo-account fields using clearly labeled placeholders where details are not yet available.
+- Add the CI status badge and links to the project guide, deployment guide, and Swagger UI; use an owner/repository placeholder for the badge until the public GitHub URL is known, and do not publish secrets or claim a deployment is live.
+
+### ✓ Step 20: Add a code-aligned MedQueue project guide
+`docs/PROJECT_GUIDE.md` explains the implemented system and core workflows without duplicating the generated API contract.
+- Document the Django REST Framework and React/Vite boundaries, relevant app/module responsibilities, and how to open `/docs/` and `/api/schema/`.
+- Describe clinic approval and membership flows, patient clinic/doctor booking, the ticket lifecycle, urgent-first ordering, 10/20-minute durations, and cascading ETA updates from the implementation and tests.
+- Explain role/ownership protections, optional per-ticket medical-condition sharing, and the separation between public clinic imagery and private application attachments.
+- Link to the root setup guide and relevant source locations; keep the UML diagrams in the separate course dossier.
+
+### ✓ Step 21: Write an honest free-tier deployment guide
+`docs/DEPLOYMENT.md` provides a reproducible deployment checklist while accurately identifying what remains undecided or undeployed.
+- Document the intended free-tier backend/database/media arrangement and the professor-approved frontend hosting options, noting that the frontend provider and live URLs must be filled in after the team selects and deploys them.
+- List required and optional backend/frontend environment variables, production-safe secret/CORS/allowed-host settings, database migration steps, Cloudinary media configuration, and post-deploy health/API-doc checks.
+- Explicitly warn against relying on ephemeral app storage for uploads and distinguish the intended deployment target from the current local SQLite development setup.
+- Cross-check every variable against `.env.example` and every endpoint/command against settings, URL configuration, and the README.
+
+### ✓ Step 22: Create the UML and course documentation dossier
+The course-required diagrams and supporting documentation are available as readable project docs and as one PDF, with the editable LaTeX source included.
+- Add six UML diagrams (use case, class, booking sequence, ticket state machine, ETA recalculation activity, and deployment/components) matching current models, services, API, and known deployment status.
+- Add `docs/ADR.md`, `docs/SPRINT_1.md`, `docs/SPRINT_2.md`, and `docs/DEFENSE_PREP.md`; use explicit placeholders for team contributions, obstacles, board URL, and any facts not available in the repository.
+- Generate `docs/DZ-MedQueue_Course_Dossier.pdf` from an editable LaTeX source and link it and the supporting docs from the README.
+- Check the LaTeX source and resulting PDF for successful compilation, readable diagram layout, and consistency with the implementation; do not fabricate external project details.
+
+### ✓ Step 23: Expand the technical dossier and appendices
+The printable dossier explains the verified backend/frontend technology stack and libraries, adds functional workflow diagrams, and ends with useful appendices.
+- Inventory runtime and development dependencies from the Python and npm manifests/lockfiles; explain each library's actual responsibility and distinguish installed tools from planned hosting.
+- Add code-aligned diagrams for more implemented workflows, including account registration/login, clinic opening approval and membership review, staff queue actions, and patient profile/medical-consent privacy.
+- Add appendices containing the verified endpoint map, environment-variable reference, test/quality commands, and glossary or data-field reference; link the expanded source and PDF from the relevant documentation.
+- Rebuild and inspect the PDF, verify all diagrams/appendices appear, and check documentation links and repository consistency.
+
+### ✓ Step 24: Polish dossier layout and standardize pages
+The course dossier has consistent page furniture and paper size, more readable diagrams and typography, and clearly separated appendices.
+- Improve LaTeX typography, spacing, and diagram layout while preserving code-aligned content.
+- Add a running header/footer identifying DZ-MedQueue and the dossier, and ensure the title page and all content use the same paper size.
+- Start each appendix on a new page and add further useful functionality diagrams where they improve explanation without duplicating existing diagrams.
+- Rebuild and inspect the PDF, verify uniform page dimensions and appendix starts, and check the editable source and generated PDF together.

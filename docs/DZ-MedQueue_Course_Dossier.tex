@@ -1,0 +1,787 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=1.6cm,headheight=15pt,headsep=0.4cm,footskip=0.75cm]{geometry}
+\usepackage{pdflscape}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{tikz}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc}
+\input{glyphtounicode}
+\pdfgentounicode=1
+
+\definecolor{MedBlue}{HTML}{174C72}
+\definecolor{MedLight}{HTML}{EAF3F8}
+\definecolor{MedGreen}{HTML}{E8F4EA}
+\definecolor{MedOrange}{HTML}{FFF1DE}
+\definecolor{MedGray}{HTML}{F1F3F5}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.35em}
+\setlength{\LTpre}{5pt}
+\setlength{\LTpost}{5pt}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{4pt}
+\emergencystretch=2em
+\titleformat{\section}{\normalfont\Large\bfseries\color{MedBlue}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{MedBlue}}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{1.35em}{0.55em}
+\titlespacing*{\subsection}{0pt}{1.0em}{0.35em}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=MedBlue,
+  urlcolor=MedBlue,
+  pdftitle={DZ-MedQueue Course Design Dossier},
+  pdfsubject={Code-aligned UML and course project documentation},
+  pdfauthor={DZ-MedQueue team}
+}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\bfseries DZ-MedQueue}
+\fancyhead[R]{\small Course Design and Project Dossier}
+\fancyfoot[L]{\footnotesize Software Engineering Project}
+\fancyfoot[R]{\footnotesize Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyhead[L]{\small\bfseries DZ-MedQueue}
+  \fancyhead[R]{\small Course Design and Project Dossier}
+  \fancyfoot[L]{\footnotesize Software Engineering Project}
+  \fancyfoot[R]{\footnotesize Page \thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+  \renewcommand{\footrulewidth}{0.4pt}
+}
+\newcommand{\landscapeheader}{%
+  \thispagestyle{empty}%
+  \noindent\textcolor{MedBlue}{\bfseries DZ-MedQueue}\hfill
+  {\small\itshape Course Design and Project Dossier}\hfill
+  {\footnotesize Page \thepage}\par
+  \smallskip\hrule\medskip
+}
+
+\tikzset{
+  >=Stealth,
+  actor/.style={draw=MedBlue, rounded corners, fill=MedLight, thick, align=center, minimum width=2.7cm, minimum height=8mm, font=\small},
+  usecase/.style={draw=MedBlue, ellipse, fill=MedLight, align=center, text width=3.3cm, minimum height=9mm, font=\small},
+  classbox/.style={draw=MedBlue, rounded corners=2pt, fill=MedLight, thick, align=left, text width=5.8cm, minimum height=2.05cm, inner sep=4pt, font=\footnotesize},
+  action/.style={draw=MedBlue, rounded corners, fill=MedLight, align=center, text width=4.0cm, minimum height=9mm, font=\small},
+  decision/.style={draw=MedBlue, diamond, aspect=2.0, fill=MedOrange, align=center, text width=2.7cm, inner sep=1pt, font=\small},
+  state/.style={draw=MedBlue, rounded corners=5pt, fill=MedLight, thick, align=center, text width=3.1cm, minimum height=11mm, font=\scriptsize},
+  finalstate/.style={state, double, double distance=1.4pt, fill=MedGreen},
+  msg/.style={-Stealth, thick, draw=MedBlue},
+  reply/.style={-Stealth, dashed, thick, draw=black!70},
+  assoc/.style={thick, draw=black!70},
+  planned/.style={draw=black!60, dashed, rounded corners=4pt, fill=MedGray},
+  component/.style={draw=MedBlue, rounded corners, fill=MedLight, thick, align=center, text width=3.5cm, minimum height=12mm, font=\small}
+}
+
+\title{DZ-MedQueue\\Course Design and Project Dossier}
+\author{Software Engineering Project --- Team details pending}
+\date{}
+
+\begin{document}
+\maketitle
+\begin{center}
+\textbf{Status: code-aligned documentation draft.} The local application is implemented; production hosting is not claimed as completed. Team names, sprint dates, contributions, real obstacles, and public Kanban URL must be supplied by the team.
+\end{center}
+\tableofcontents
+\newpage
+
+\section{Project overview and implementation boundary}
+
+DZ-MedQueue lets patients discover active clinics and doctors, book a consultation ticket, and follow queue status and estimated start time. Doctors and secretaries manage clinic-scoped consultation days and tickets. Clinic-opening applications are reviewed by platform administrators; membership requests are decided by active clinic staff.
+
+The implementation uses a React/Vite client and a Django REST Framework API. Queue and clinic workflows are in \texttt{medqueue/services.py}; Django models and migrations persist the domain; Swagger UI is exposed at \texttt{/docs/} and the OpenAPI schema at \texttt{/api/schema/}. Local development defaults to SQLite. PostgreSQL through \texttt{DATABASE\_URL} and Cloudinary media credentials are supported, but no production deployment is asserted here.
+
+\subsection{Project facts used in these diagrams}
+\begin{itemize}
+  \item Ticket lifecycle: \texttt{EN\_ATTENTE} to \texttt{APPELE} to \texttt{EN\_CONSULTATION} to \texttt{TERMINE}; a called ticket may instead become \texttt{ABSENT}. Terminal tickets cannot transition again.
+  \item Waiting tickets sort by urgency first and then daily ticket number. \texttt{CONTROLE} occupies 10 minutes; \texttt{CONSULTATION} and \texttt{URGENCE} occupy 20 minutes. The brief does not set an emergency duration; 20 minutes is the selected project rule.
+  \item A ticket stores a UUID public reference, daily number, visit reason, status, delay, estimate, and per-ticket medical-sharing flag. QR generation is local in the React client and uses the reference, not patient details.
+  \item A patient sees their own ticket records. A staff member must have the appropriate role and active clinic scope to perform queue operations. Medical notes are returned only to the assigned doctor when the patient opted in for that ticket.
+\end{itemize}
+
+\section{Technology stack and library inventory}
+
+This inventory is based on the Python and npm dependency manifests and lockfiles. The versions below are the direct dependency declarations (or declared release line); lockfiles select reproducible exact package builds, including transitive dependencies. The inventory describes what is configured in this repository, not a claim that external hosting has been provisioned.
+
+\subsection{Backend and API}
+\small
+\begin{longtable}{|>{\raggedright\arraybackslash}p{2.7cm}|>{\raggedright\arraybackslash}p{4.1cm}|>{\raggedright\arraybackslash}p{9.5cm}|}
+\hline
+\textbf{Package} & \textbf{Declared version} & \textbf{Role in this application} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Package} & \textbf{Declared version} & \textbf{Role in this application} \\
+\hline
+\endhead
+Python & 3.9 or newer & Backend language; GitHub Actions currently tests with Python 3.12. \\
+\hline
+Django & 4.2 release line & Web framework, authentication/user model, ORM, migrations, admin, management commands, and request configuration. \\
+\hline
+Django REST Framework & 3.15 or newer, before 4.0 & REST API views, serializers, validation, permissions, parsing, and JSON responses. \\
+\hline
+SimpleJWT & 5.3 or newer, before 6.0 & Bearer access/refresh token issuance and authentication; access lifetime is 30 minutes and refresh lifetime is one day. \\
+\hline
+drf-spectacular & 0.28 or newer & OpenAPI schema generation and Swagger UI at \texttt{/docs/}. \\
+\hline
+django-cors-headers & 4.7 release line & Browser cross-origin policy for configured local/deployed frontend origins. \\
+\hline
+django-environ & 0.12 release line & Reads backend configuration from environment variables and the local root \texttt{.env}. \\
+\hline
+dj-database-url & 2.3 release line & Parses \texttt{DATABASE\_URL}; SQLite is the local fallback and PostgreSQL is supported. \\
+\hline
+psycopg with binary extra & 3.2 or newer & PostgreSQL database adapter used when a PostgreSQL connection URL is configured. \\
+\hline
+Cloudinary Python SDK & 1.44 release line & External media storage integration for profile/clinic imagery and private clinic-application attachments; it does not host the app. \\
+\hline
+Django Argon2 extra & Django Argon2 support & Configures Argon2 as the first password hasher; the installed Argon2 implementation is provided through the Django extra. \\
+\hline
+pytest & 8.3 release line & Backend unit and API test runner. \\
+\hline
+pytest-django & 4.9 release line & Django settings, database fixtures, and test-client integration for pytest. \\
+\hline
+Ruff & Declared in the development dependency group & Python linting, import sorting, and formatting checks used locally and in CI. \\
+\hline
+\end{longtable}
+\normalsize
+
+\subsection{Frontend, build, and browser-test libraries}
+\small
+\begin{longtable}{|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{3.6cm}|>{\raggedright\arraybackslash}p{9.7cm}|}
+\hline
+\textbf{Technology / package} & \textbf{Declared version} & \textbf{Role in this application} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Technology / package} & \textbf{Declared version} & \textbf{Role in this application} \\
+\hline
+\endhead
+JavaScript and Node.js & ES modules; Node 20 in CI & Browser application language and package/build runtime. \\
+\hline
+React and React DOM & 18.3 release line & Component UI and browser rendering. React Context API holds authentication and persisted language/theme preferences; no additional state library is installed. \\
+\hline
+Vite & 6.0 release line & Local development server and production asset bundler. \texttt{@vitejs/plugin-react} enables React integration. \\
+\hline
+Tailwind CSS & 3.4 release line & Utility-first styling used across responsive screens; project CSS adds theme tokens, responsive navigation, transitions, and reduced-motion behavior. \\
+\hline
+PostCSS and Autoprefixer & 8.4 and 10.4 release lines & CSS transformation and vendor-prefix processing in the frontend build pipeline. \\
+\hline
+qrcode.react & 4.2 release line & Renders a local SVG QR code containing only a ticket's public UUID reference. \\
+\hline
+Prettier & 3.10 release line & Frontend JavaScript/JSX/CSS formatting and CI format check. \\
+\hline
+Playwright Test & 1.66 release line & Browser end-to-end testing against isolated API/frontend processes and deterministic test data. \\
+\hline
+GitHub Actions & CI workflow & Separate backend, frontend, and browser E2E jobs run on pushes and pull requests. \\
+\hline
+LaTeX and TikZ & Local document toolchain & Editable dossier source, vector diagrams, and PDF output; these are documentation tools, not app runtime dependencies. \\
+\hline
+\end{longtable}
+\normalsize
+
+\subsection{Architecture choices and explicit non-dependencies}
+The client uses a small API module and React Context rather than a separate state-management package. Screen navigation is implemented in the app shell; \texttt{react-router} is not a declared dependency. Motion is implemented with CSS transitions and reduced-motion rules; no animation package is installed. The queue dashboard and patient ticket views use REST polling, not WebSockets. The backend contains no extra caching service, QR SaaS, or public file-hosting path. These omissions are intentional ways to keep this release small.
+
+\section{UML diagrams}
+
+\subsection{Use-case diagram}
+\begin{center}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[rounded corners=4pt, thick, draw=MedBlue] (0,0) rectangle (13,7.3);
+  \node[font=\bfseries\small, text=MedBlue] at (6.5,7.0) {DZ-MedQueue MVP};
+  \node[actor] (patient) at (-1.8,4.0) {Patient};
+  \node[actor] (doctor) at (15,5.8) {Doctor};
+  \node[actor] (secretary) at (15,3.2) {Secretary};
+  \node[actor] (admin) at (15,0.6) {Platform administrator};
+  \node[usecase] (discover) at (3.0,6.0) {Search clinic and browse doctors};
+  \node[usecase] (book) at (3.0,4.65) {Book ticket for an open day};
+  \node[usecase] (track) at (3.0,3.3) {Track queue and ticket history};
+  \node[usecase] (share) at (3.0,1.95) {Optionally share conditions for this ticket};
+  \node[usecase] (openclinic) at (9.2,6.0) {Apply to open a clinic};
+  \node[usecase] (request) at (9.2,4.65) {Request clinic membership};
+  \node[usecase] (membership) at (9.2,3.3) {Review membership requests};
+  \node[usecase] (queue) at (9.2,1.95) {Manage consultation day and queue};
+  \node[usecase] (approval) at (9.2,0.6) {Approve or reject clinic application};
+  \draw[assoc] (patient.east) -- (discover.west);
+  \draw[assoc] (patient.east) -- (book.west);
+  \draw[assoc] (patient.east) -- (track.west);
+  \draw[assoc] (patient.east) -- (share.west);
+  \draw[assoc] (doctor.west) -- (13.7,5.8);
+  \draw[assoc] (13.7,1.95) -- (13.7,6.0);
+  \draw[assoc] (13.7,1.95) -- (queue.east);
+  \draw[assoc] (13.7,3.3) -- (membership.east);
+  \draw[assoc] (13.7,4.65) -- (request.east);
+  \draw[assoc] (13.7,6.0) -- (openclinic.east);
+  \draw[assoc] (secretary.west) -- (13.1,3.2);
+  \draw[assoc] (13.1,1.95) -- (13.1,4.65);
+  \draw[assoc] (13.1,1.95) -- (queue.east);
+  \draw[assoc] (13.1,3.3) -- (membership.east);
+  \draw[assoc] (13.1,4.65) -- (request.east);
+  \draw[assoc] (admin.west) -- (approval.east);
+\end{tikzpicture}}
+\end{center}
+Patient, doctor, secretary, and platform administrator are separate actors. Account registration/login is intentionally not expanded as a core use case; the diagram focuses on clinic and queue business flows.
+
+\newpage
+\subsection{Class and persisted-data diagram}
+\begin{center}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[classbox] (user) at (0,6) {\textbf{User}\\id: int; role: Role; email: str\\date\_of\_birth: Date?; phone\_number: str\\medical\_conditions: text\\profile\_photo\_public\_id: str};
+  \node[classbox] (specialty) at (6.1,6) {\textbf{Specialty}\\id: int; name: str\\average\_duration\_minutes: int};
+  \node[classbox] (clinic) at (12.2,6) {\textbf{Clinic}\\id: int; name: str; address: str\\city: str; is\_active: bool\\profile\_photo\_public\_id: str; created\_at: DateTime};
+  \node[classbox] (application) at (0,2) {\textbf{ClinicApplication}\\id: int; clinic\_name: str; address: str; city: str\\specialty: Specialty; request\_text: text\\status: ReviewStatus; decision\_note: text\\attachment\_public\_id: str\\reviewed\_by: User?; reviewed\_at: DateTime?};
+  \node[classbox] (membership) at (6.1,2) {\textbf{ClinicMembership}\\clinic: Clinic; user: User\\specialty: Specialty?; is\_active: bool\\joined\_at: DateTime\\unique(clinic, user)};
+  \node[classbox] (photo) at (12.2,2) {\textbf{ClinicPhoto}\\id: int; public\_id: str\\created\_at: datetime};
+  \node[classbox] (membershiprequest) at (0,-2) {\textbf{ClinicMembershipRequest}\\id: int; clinic: Clinic; user: User\\specialty: Specialty?; status: ReviewStatus\\decision\_note: text; reviewed\_by: User?\\reviewed\_at: DateTime?; created\_at: DateTime};
+  \node[classbox] (day) at (6.1,-2) {\textbf{ConsultationDay}\\id: int; assigned\_staff: User\\clinic: Clinic?; doctor: User?\\date: Date; is\_open: bool\\created\_at: DateTime};
+  \node[classbox] (ticket) at (12.2,-2) {\textbf{Ticket}\\public\_reference: UUID; patient: User\\consultation\_day: ConsultationDay\\specialty: Specialty; visit\_reason: VisitReason\\daily\_number: int; status: Status; delay\_minutes: int\\share\_medical\_conditions: bool\\estimated\_start\_at: DateTime?\\called\_at/started\_at: DateTime?; created\_at: DateTime};
+  \draw[assoc] (user.south) -- (application.north);
+  \draw[assoc] (specialty.south west) -- (application.north east);
+  \draw[assoc] (clinic.south) -- (photo.north);
+  \draw[assoc] (clinic.south west) -- (membership.north east);
+  \draw[assoc] (user.south east) -- (membership.north west);
+  \draw[assoc] (user.west) -- ++(-0.5,0) |- (membershiprequest.west);
+  \draw[assoc] (day.east) -- (ticket.west);
+  \node[draw=MedBlue, rounded corners, fill=MedGreen, align=left, text width=14cm, font=\small] at (6.1,-4.8) {\textbf{Service operations (not persisted entities):} \texttt{book\_ticket}, \texttt{recalculate\_waiting\_estimates}, \texttt{call\_ticket}, \texttt{start\_ticket}, \texttt{complete\_ticket}, \texttt{mark\_absent}, \texttt{add\_ticket\_delay}};
+\end{tikzpicture}
+}
+\end{center}
+\vspace{-2mm}
+\small
+\begin{tabular}{p{0.97\linewidth}}
+\textbf{Association cardinalities (matching current ORM relations):} Each \texttt{ClinicApplication} has one applicant user and one specialty; its reviewer is optional. A clinic application has no direct clinic foreign key: approval creates clinic and membership records in the service flow. Each \texttt{ClinicMembership} and \texttt{ClinicMembershipRequest} connects one user to one clinic; request specialty and reviewer are optional in storage, while an accepted doctor membership requires a specialty. A clinic has 0..* memberships, requests, consultation days, and photos; each photo belongs to one clinic. A consultation day has one assigned staff user, an optional clinic and doctor, and 0..* tickets. Each ticket has exactly one patient, consultation day, and specialty; each patient can have 0..* tickets. Ticket numbers are unique per consultation day; clinic/doctor/day combinations are unique when a doctor is assigned. \end{tabular}
+
+\begin{landscape}
+\landscapeheader
+\subsection{Sequence diagram: book a ticket and recalculate the queue}
+\begin{center}
+\resizebox{1.28\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[component] (ui) at (0,0) {React patient UI};
+  \node[component] (api) at (4.5,0) {DRF view + serializer};
+  \node[component] (service) at (9,0) {Queue service};
+  \node[component] (db) at (13.5,0) {Django ORM / DB};
+  \node[component] (qr) at (18,0) {Local QR library};
+  \foreach \x in {0,4.5,9,13.5,18} {\draw[dashed, draw=black!50] (\x,-0.65) -- (\x,-11.6);}
+  \draw[msg] (0,-1.2) -- node[above]{POST /api/tickets/} (4.5,-1.2);
+  \draw[msg] (4.5,-1.9) -- ++(1.0,0) node[right,align=left,font=\scriptsize]{validate fields, patient role, consent};
+  \draw[rounded corners, thick, draw=MedOrange] (-0.35,-2.35) rectangle (17.2,-4.4);
+  \node[anchor=west, font=\bfseries\scriptsize] at (-0.15,-2.43) {alt: invalid input or day unavailable};
+  \draw[msg] (4.5,-3.3) -- node[above,align=center,text width=4cm,font=\scriptsize]{400 validation / 409 closed or\\conflict} (0,-3.3);
+  \draw[msg] (4.5,-3.95) -- node[above,font=\scriptsize]{valid request: book\_ticket(...)} (9,-3.95);
+  \draw[msg] (9,-4.8) -- node[above,font=\scriptsize]{atomic transaction; lock consultation day} (13.5,-4.8);
+  \draw[reply] (13.5,-5.5) -- node[above,font=\scriptsize]{read day, doctor membership, last number} (9,-5.5);
+  \draw[msg] (9,-6.3) -- node[above,font=\scriptsize]{insert ticket; order waiting tickets; update ETAs} (13.5,-6.3);
+  \draw[reply] (13.5,-7.0) -- node[above,font=\scriptsize]{commit and return ticket} (9,-7.0);
+  \draw[reply] (9,-7.8) -- node[above,font=\scriptsize]{ticket with estimated start} (4.5,-7.8);
+  \draw[reply] (4.5,-8.6) -- node[above,font=\scriptsize]{201 Created + ticket data} (0,-8.6);
+  \draw[msg] (0,-9.6) -- node[above,font=\scriptsize]{opt: encode UUID reference on device} (18,-9.6);
+  \node[draw=MedGreen!70!black, rounded corners, fill=MedGreen, align=left, text width=12cm, font=\scriptsize] at (9,-10.65) {QR generation is local and sends no patient details to a QR service. A failed transaction leaves no partial ticket or ETA writes.};
+\end{tikzpicture}}
+\end{center}
+\end{landscape}
+
+\subsection{Ticket state machine}
+\begin{center}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[circle, draw=MedBlue, fill=MedBlue, minimum size=7mm] (start) at (0,1) {};
+  \node[state] (waiting) at (3,1) {EN\_ATTENTE};
+  \node[state] (called) at (8,1) {APPELE};
+  \node[state] (consulting) at (13,1) {EN\_CONSULTATION};
+  \node[finalstate] (done) at (18,1) {TERMINE};
+  \node[finalstate] (absent) at (8,-2) {ABSENT};
+  \draw[msg] (start) -- (waiting);
+  \draw[msg] (waiting) -- node[above,font=\small]{call} (called);
+  \draw[msg] (called) -- node[above,font=\small]{start} (consulting);
+  \draw[msg] (consulting) -- node[above,font=\small]{complete} (done);
+  \draw[msg] (called) -- node[right,font=\small]{mark absent} (absent);
+  \node[draw=MedOrange, rounded corners, fill=MedOrange, text width=12cm, align=left, font=\small] at (11,-4.0) {Guards: only authorized clinic staff may act; call requires the first waiting ticket and no active ticket; ABSENT is allowed only from APPELE. Skipped transitions and any change out of TERMINE or ABSENT are rejected with HTTP 409.};
+\end{tikzpicture}}
+\end{center}
+
+\subsection{Activity diagram: cascading ETA recalculation}
+\begin{center}
+\resizebox{0.94\textwidth}{!}{%
+\begin{tikzpicture}[node distance=8mm and 12mm]
+  \node[circle, draw=MedBlue, fill=MedBlue, minimum size=6mm] (begin) {};
+  \node[action, below=of begin] (trigger) {Booking or queue-changing staff action};
+  \node[action, below=of trigger] (lock) {Atomic service: lock consultation day};
+  \node[action, below=of lock] (cursor) {Set cursor to active-ticket expected end, or now};
+  \node[action, below=of cursor] (fetch) {Load EN\_ATTENTE tickets: URGENCE first, then daily number};
+  \node[decision, below=of fetch] (more) {Waiting ticket remains?};
+  \node[action, below=of more] (estimate) {Set ticket estimate to cursor};
+  \node[action, below=of estimate] (advance) {Advance cursor by slot + recorded delay};
+  \node[action, right=of more, xshift=4mm] (persist) {Bulk-update estimates and commit};
+  \node[draw=MedGreen!70!black, rounded corners, fill=MedGreen, align=center, text width=3.5cm, below=of persist] (finish) {Queue clients receive refreshed positions/ETAs on next poll};
+  \draw[msg] (begin) -- (trigger);
+  \draw[msg] (trigger) -- (lock);
+  \draw[msg] (lock) -- (cursor);
+  \draw[msg] (cursor) -- (fetch);
+  \draw[msg] (fetch) -- (more);
+  \draw[msg] (more) -- node[right,font=\scriptsize]{yes} (estimate);
+  \draw[msg] (estimate) -- (advance);
+  \draw[msg] (advance.west) -- ++(-2.2,0) |- (more.west);
+  \draw[msg] (more.east) -- node[above,font=\scriptsize]{no} (persist.west);
+  \draw[msg] (persist) -- (finish);
+\end{tikzpicture}}
+\end{center}
+For a waiting ticket, slot duration is 10 minutes for \texttt{CONTROLE} and 20 minutes for \texttt{CONSULTATION} or \texttt{URGENCE}; the ticket's recorded delay is added to the cursor increment. The active ticket's duration and delay determine the starting cursor.
+
+\newpage
+\subsection{Deployment and component diagram}
+\begin{center}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[rounded corners=5pt, thick, draw=MedBlue] (0,0.2) rectangle (17.4,6.4);
+  \node[font=\bfseries, text=MedBlue] at (8.7,5.95) {Current local development arrangement};
+  \node[component,text width=3cm,font=\footnotesize] (browserlocal) at (1.8,4.3) {Browser\\patient / staff};
+  \node[component,text width=3cm,font=\footnotesize] (reactlocal) at (5.8,4.3) {React / Vite\\localhost:5173};
+  \node[component,text width=3cm,font=\footnotesize] (djangolocal) at (9.8,4.3) {Django REST API\\localhost:8000};
+  \node[component,text width=3cm,font=\footnotesize] (sqlitelocal) at (14.2,4.3) {SQLite\\local db.sqlite3};
+  \node[component,text width=3cm,font=\footnotesize] (cloudlocal) at (9.8,1.7) {Cloudinary\\media, if configured};
+  \draw[msg] (browserlocal.east) -- node[above,font=\scriptsize]{HTTP} (reactlocal.west);
+  \draw[msg] (reactlocal.east) -- node[above,font=\scriptsize]{REST} (djangolocal.west);
+  \draw[msg] (djangolocal.east) -- node[above,font=\scriptsize]{ORM} (sqlitelocal.west);
+  \draw[msg] (djangolocal.south) -- node[right,font=\scriptsize]{HTTPS media} (cloudlocal.north);
+
+  \draw[planned] (0,-0.5) rectangle (17.4,-6.8);
+  \node[font=\bfseries, text=black!70] at (8.7,-0.95) {Intended hosted architecture --- NOT deployed};
+  \node[component,text width=3cm,font=\footnotesize] (browserhost) at (1.8,-2.5) {Browser};
+  \node[component,text width=3cm,font=\footnotesize] (frontendhost) at (5.8,-2.5) {Static React / Vite\\provider undecided};
+  \node[component,text width=3cm,font=\footnotesize] (backendhost) at (9.8,-2.5) {Django API\\Render target};
+  \node[component,text width=3cm,font=\footnotesize] (dbhost) at (14.2,-2.5) {PostgreSQL\\Neon target};
+  \node[component,text width=3cm,font=\footnotesize] (cloudhost) at (9.8,-5.1) {Cloudinary\\media storage};
+  \draw[msg] (browserhost.east) -- node[above,font=\scriptsize]{HTTPS} (frontendhost.west);
+  \draw[msg] (frontendhost.east) -- node[above,font=\scriptsize]{REST} (backendhost.west);
+  \draw[msg] (backendhost.east) -- node[above,font=\scriptsize]{TLS / DB} (dbhost.west);
+  \draw[msg] (backendhost.south) -- node[right,font=\scriptsize]{HTTPS media} (cloudhost.north);
+\end{tikzpicture}}
+\end{center}
+The lower architecture is a target, not evidence that hosting accounts, URLs, database, or media service are deployed. The specialty CSV is imported with a Django management command; QR codes are generated in the browser. SQLite is the local default, and the frontend provider is not selected.
+
+\section{Detailed functional workflow diagrams}
+
+The following sequence diagrams add detail for implemented workflows that are important to the user experience, authorization model, and privacy boundary. Endpoint names are relative to the \texttt{/api/} prefix unless shown otherwise.
+
+\begin{landscape}
+\landscapeheader
+\subsection{Patient registration, JWT login, and account profile}
+\begin{center}
+\resizebox{1.12\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[component,text width=3cm,font=\scriptsize] (signupui) at (0,0) {React signup / account UI};
+  \node[component,text width=3cm,font=\scriptsize] (signupapi) at (4,0) {DRF auth and account views};
+  \node[component,text width=3cm,font=\scriptsize] (signupserializer) at (8,0) {Registration serializer};
+  \node[component,text width=3cm,font=\scriptsize] (signupdb) at (12,0) {Django user database};
+  \node[component,text width=3cm,font=\scriptsize] (signjwt) at (16,0) {JWT token issuer};
+  \foreach \x in {0,4,8,12,16} {\draw[dashed,draw=black!50] (\x,-0.65) -- (\x,-8.6);}
+  \draw[msg] (0,-1.2) -- node[above,font=\scriptsize]{POST /auth/register/ with email and password} (4,-1.2);
+  \draw[msg] (4,-2.0) -- node[above,font=\scriptsize]{validate email and password} (8,-2.0);
+  \draw[msg] (8,-2.8) -- node[above,font=\scriptsize]{create account with role PATIENT} (12,-2.8);
+  \draw[reply] (12,-3.6) -- node[above,font=\scriptsize]{persist user} (8,-3.6);
+  \draw[msg] (4,-4.4) -- node[above,font=\scriptsize]{issue access and refresh tokens} (16,-4.4);
+  \draw[reply] (16,-5.2) -- node[above,font=\scriptsize]{signed token pair} (4,-5.2);
+  \draw[reply] (4,-6.0) -- node[above,font=\scriptsize]{201 Created: user profile and tokens} (0,-6.0);
+  \draw[msg] (0,-6.8) -- node[above,font=\scriptsize]{Bearer token: GET/PATCH /auth/me/} (4,-6.8);
+  \draw[msg] (4,-7.5) -- node[above,font=\scriptsize]{read/update only authenticated user's fields} (12,-7.5);
+  \node[draw=MedOrange,rounded corners,fill=MedOrange,align=left,text width=17cm,font=\scriptsize] at (8,-8.25) {Existing accounts use POST /auth/token/ to obtain tokens. Invalid or duplicate registration returns a validation response and creates no account; callers cannot choose a staff role. Passwords are stored with Django's Argon2 hasher, never as plaintext.};
+\end{tikzpicture}}
+\end{center}
+\end{landscape}
+\newpage
+
+\begin{landscape}
+\landscapeheader
+\subsection{Doctor clinic-opening application and administrator decision}
+\begin{center}
+\resizebox{1.12\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[component,text width=3cm,font=\scriptsize] (doctorapp) at (0,0) {Doctor onboarding UI};
+  \node[component,text width=3cm,font=\scriptsize] (applicationapi) at (4,0) {DRF serializer and workflow};
+  \node[component,text width=3cm,font=\scriptsize] (privatecloud) at (8,0) {Cloudinary private media};
+  \node[component,text width=3cm,font=\scriptsize] (applicationdb) at (12,0) {Application / clinic database};
+  \node[component,text width=3cm,font=\scriptsize] (platformadmin) at (16,0) {Platform administrator};
+  \foreach \x in {0,4,8,12,16} {\draw[dashed,draw=black!50] (\x,-0.65) -- (\x,-10.5);}
+  \draw[msg] (0,-1.15) -- node[above,font=\scriptsize]{POST /clinics/applications/ with clinic details, request, optional file} (4,-1.15);
+  \draw[msg] (4,-1.9) -- node[above,font=\scriptsize]{validate doctor, request fields, and file type/size; optional upload} (8,-1.9);
+  \draw[reply] (8,-2.65) -- node[above,font=\scriptsize]{private media identifier} (4,-2.65);
+  \draw[msg] (4,-3.4) -- node[above,font=\scriptsize]{save PENDING application and private media metadata} (12,-3.4);
+  \draw[reply] (4,-4.15) -- node[above,font=\scriptsize]{201 Created: pending request} (0,-4.15);
+  \draw[msg] (16,-4.9) -- node[above,font=\scriptsize]{GET pending list} (4,-4.9);
+  \draw[reply] (4,-5.55) -- node[above,font=\scriptsize]{application metadata} (16,-5.55);
+  \draw[msg] (16,-6.2) -- node[above,font=\scriptsize]{GET reviewer-only attachment; API returns temporary redirect} (4,-6.2);
+  \draw[msg] (16,-6.9) -- node[above,font=\scriptsize]{POST review decision: approve or reject} (4,-6.9);
+  \draw[msg] (4,-7.6) -- node[above,font=\scriptsize]{persist decision; approval creates clinic and applicant membership} (12,-7.6);
+  \draw[reply] (4,-8.3) -- node[above,font=\scriptsize]{approved or rejected result} (16,-8.3);
+  \node[draw=MedOrange,rounded corners,fill=MedOrange,align=left,text width=17cm,font=\scriptsize] at (8,-9.5) {Only a platform administrator may decide an application. Approval publishes clinic data and grants the applicant an active doctor membership; rejection does not publish the proposed clinic. Attachments remain private and are not included in clinic discovery.};
+\end{tikzpicture}}
+\end{center}
+\end{landscape}
+\newpage
+
+\begin{landscape}
+\landscapeheader
+\subsection{Clinic membership request and review}
+\begin{center}
+\resizebox{1.08\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[component,text width=3.4cm,font=\scriptsize] (candidateui) at (0,0) {Doctor / secretary UI};
+  \node[component,text width=3.4cm,font=\scriptsize] (membershipapi) at (5,0) {DRF membership endpoints};
+  \node[component,text width=3.4cm,font=\scriptsize] (membershipdb) at (10,0) {Membership request database};
+  \node[component,text width=3.4cm,font=\scriptsize] (reviewerui) at (15,0) {Active clinic staff reviewer};
+  \foreach \x in {0,5,10,15} {\draw[dashed,draw=black!50] (\x,-0.65) -- (\x,-8.3);}
+  \draw[msg] (0,-1.2) -- node[above,font=\scriptsize]{POST /clinics/\{clinic\_id\}/membership-requests/} (5,-1.2);
+  \draw[msg] (5,-2.0) -- node[above,font=\scriptsize]{validate role, clinic, and requested specialty} (10,-2.0);
+  \draw[reply] (10,-2.8) -- node[above,font=\scriptsize]{create PENDING request} (5,-2.8);
+  \draw[reply] (5,-3.6) -- node[above,font=\scriptsize]{201 Created: request status} (0,-3.6);
+  \draw[msg] (15,-4.4) -- node[above,font=\scriptsize]{GET requests for the reviewer's clinic} (5,-4.4);
+  \draw[msg] (15,-5.2) -- node[above,font=\scriptsize]{POST /clinic-membership-requests/\{id\}/review/} (5,-5.2);
+  \draw[msg] (5,-6.0) -- node[above,font=\scriptsize]{verify active membership in this request's clinic} (10,-6.0);
+  \draw[msg] (5,-6.8) -- node[above,font=\scriptsize]{persist decision; create/reactivate membership only on approval} (10,-6.8);
+  \draw[reply] (5,-7.6) -- node[above,font=\scriptsize]{approved/rejected result} (15,-7.6);
+  \node[draw=MedOrange,rounded corners,fill=MedOrange,align=left,text width=16cm,font=\scriptsize] at (7.5,-8.8) {Doctor requests require a specialty; secretary requests do not. Pending/rejected requests grant no clinic access. Users outside the clinic's active staff cannot review its requests.};
+\end{tikzpicture}}
+\end{center}
+\end{landscape}
+\newpage
+
+\begin{landscape}
+\landscapeheader
+\subsection{Staff queue action and patient-visible refresh}
+\begin{center}
+\resizebox{1.12\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[component,text width=3cm,font=\scriptsize] (staffui) at (0,0) {Staff queue workspace};
+  \node[component,text width=3cm,font=\scriptsize] (queueapi) at (4,0) {DRF queue/action views};
+  \node[component,text width=3cm,font=\scriptsize] (queueservice) at (8,0) {Atomic queue services};
+  \node[component,text width=3cm,font=\scriptsize] (queuedb) at (12,0) {Ticket database};
+  \node[component,text width=3cm,font=\scriptsize] (patientui) at (16,0) {Patient ticket view};
+  \foreach \x in {0,4,8,12,16} {\draw[dashed,draw=black!50] (\x,-0.65) -- (\x,-8.8);}
+  \draw[msg] (0,-1.2) -- node[above,font=\scriptsize]{GET /consultation-days/\{id\}/queue/} (4,-1.2);
+  \draw[reply] (4,-1.9) -- node[above,font=\scriptsize]{clinic-scoped queue with status and estimates} (0,-1.9);
+  \draw[msg] (0,-2.7) -- node[above,font=\scriptsize]{POST call/start/complete/absent/delay action} (4,-2.7);
+  \draw[msg] (4,-3.4) -- node[above,font=\scriptsize]{after role and clinic-scope permission checks} (8,-3.4);
+  \draw[msg] (8,-4.1) -- node[above,font=\scriptsize]{transaction + day/ticket lock; validate order and transition} (12,-4.1);
+  \draw[msg] (8,-4.8) -- node[above,font=\scriptsize]{save action; recalculate all waiting estimates} (12,-4.8);
+  \draw[reply] (12,-5.5) -- node[above,font=\scriptsize]{commit updated ticket and queue estimates} (8,-5.5);
+  \draw[reply] (4,-6.2) -- node[above,font=\scriptsize]{current staff queue response} (0,-6.2);
+  \draw[msg] (16,-7.0) -- node[above,font=\scriptsize]{poll GET /tickets/ (patient ownership filter)} (4,-7.0);
+  \draw[reply] (4,-7.7) -- node[above,font=\scriptsize]{updated ticket state, position, and ETA} (16,-7.7);
+  \node[draw=MedOrange,rounded corners,fill=MedOrange,align=left,text width=17cm,font=\scriptsize] at (8,-8.7) {An invalid transition, non-head call, or terminal-ticket change is rejected with HTTP 409; a role/scope failure is rejected server-side. Polling is the current refresh mechanism, not a WebSocket connection.};
+\end{tikzpicture}}
+\end{center}
+\end{landscape}
+\newpage
+
+\begin{landscape}
+\landscapeheader
+\subsection{Optional medical-condition sharing and privacy gate}
+\begin{center}
+\resizebox{1.12\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[component,text width=3cm,font=\scriptsize] (consentpatient) at (0,0) {Patient booking / ticket UI};
+  \node[component,text width=3cm,font=\scriptsize] (consentapi) at (4,0) {DRF serializer and views};
+  \node[component,text width=3cm,font=\scriptsize] (consentdb) at (8,0) {Private profile and ticket rows};
+  \node[component,text width=3cm,font=\scriptsize] (assigneddoctor) at (12,0) {Assigned doctor queue};
+  \node[component,text width=3cm,font=\scriptsize] (otherstaff) at (16,0) {Secretary / other doctor};
+  \foreach \x in {0,4,8,12,16} {\draw[dashed,draw=black!50] (\x,-0.65) -- (\x,-8.4);}
+  \draw[msg] (0,-1.2) -- node[above,font=\scriptsize]{optional share\_medical\_conditions choice} (4,-1.2);
+  \draw[msg] (4,-2.0) -- node[above,font=\scriptsize]{verify authenticated patient and non-empty profile notes} (8,-2.0);
+  \draw[msg] (4,-2.8) -- node[above,font=\scriptsize]{persist consent flag on this ticket only} (8,-2.8);
+  \draw[reply] (4,-3.6) -- node[above,font=\scriptsize]{ticket created; default is private/off} (0,-3.6);
+  \draw[msg] (12,-4.4) -- node[above,font=\scriptsize]{GET clinic queue} (4,-4.4);
+  \draw[msg] (4,-5.2) -- node[above,font=\scriptsize]{check assigned doctor + ticket consent} (8,-5.2);
+  \draw[reply] (4,-6.0) -- node[above,font=\scriptsize]{include notes only when both checks pass} (12,-6.0);
+  \draw[msg] (16,-6.8) -- node[above,font=\scriptsize]{GET same queue as non-assigned staff} (4,-6.8);
+  \draw[reply] (4,-7.6) -- node[above,font=\scriptsize]{queue data omits medical notes} (16,-7.6);
+  \node[draw=MedGreen!70!black,rounded corners,fill=MedGreen,align=left,text width=17cm,font=\scriptsize] at (8,-8.6) {The patient may revoke consent while the ticket is active; terminal tickets cannot be edited. QR codes and public clinic discovery contain no medical-condition notes.};
+\end{tikzpicture}}
+\end{center}
+\end{landscape}
+\newpage
+
+\clearpage
+\begin{landscape}
+\landscapeheader
+\subsection{Patient clinic discovery and booking path}
+This activity diagram follows the implemented patient journey from public clinic discovery to a ticket confirmation. Booking requires an authenticated patient and an eligible open consultation day; QR generation happens locally in the React client and encodes only the ticket reference.
+\begin{center}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[draw=MedBlue,circle,fill=MedGreen,inner sep=3pt,font=\small] (start) at (0,0) {Start};
+  \node[action] (clinics) at (4.5,0) {Search approved clinics\\GET /clinics/};
+  \node[action] (doctors) at (9,0) {Open a clinic\\browse active doctors};
+  \node[action] (selection) at (13.5,0) {Choose doctor, open day,\\and visit reason};
+  \node[action] (bookingapi) at (18,0) {Submit booking\\POST /tickets/};
+  \draw[msg] (start) -- (clinics);
+  \draw[msg] (clinics) -- (doctors);
+  \draw[msg] (doctors) -- (selection);
+  \draw[msg] (selection) -- (bookingapi);
+
+  \node[action] (service) at (18,-3.4) {Validate patient, day,\\clinic, and doctor};
+  \node[action] (persist) at (13.5,-3.4) {Create ticket and\\recalculate waiting ETAs};
+  \node[action] (result) at (9,-3.4) {Return ticket reference,\\position, and estimate};
+  \node[action] (qr) at (4.5,-3.4) {Render local QR and\\show ticket status};
+  \node[draw=MedBlue,circle,fill=MedGreen,inner sep=3pt,font=\small] (finish) at (0,-3.4) {Done};
+  \draw[msg] (bookingapi) -- (service);
+  \draw[msg] (service) -- (persist);
+  \draw[msg] (persist) -- (result);
+  \draw[msg] (result) -- (qr);
+  \draw[msg] (qr) -- (finish);
+
+  \node[draw=MedOrange,rounded corners,fill=MedOrange,align=left,text width=20cm,font=\small] at (10.5,-5.7) {If the patient is unauthenticated, the day is closed, or the selected doctor is no longer an active member of the clinic, the API rejects the request and does not create a ticket. The patient can refresh discovery and select an eligible day; private medical notes are not placed in the QR code.};
+\end{tikzpicture}}
+\end{center}
+\end{landscape}
+
+\clearpage
+\begin{landscape}
+\landscapeheader
+\subsection{Worked queue example: urgent insertion and cascading ETAs}
+This example visualizes the same ordering and duration rules used by the queue service. All waiting estimates are recalculated from the active ticket's expected end, then urgent-first and FIFO ordering is applied to the waiting tickets.
+\begin{center}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[font=\bfseries\large,text=MedBlue] at (4.8,2.1) {Before urgent booking};
+  \node[font=\bfseries\large,text=MedBlue] at (17.2,2.1) {After urgent booking};
+
+  \node[draw=MedBlue,rounded corners,fill=MedGreen,align=center,text width=2.8cm,minimum height=1.35cm,font=\small] (activebefore) at (1.3,0) {Active A\\Consultation\\20 min + 5 delay};
+  \node[draw=MedBlue,rounded corners,fill=MedLight,align=center,text width=2.8cm,minimum height=1.35cm,font=\small] (beforeb) at (5,0) {B\\Contrôle\\ETA 09:25};
+  \node[draw=MedBlue,rounded corners,fill=MedLight,align=center,text width=2.8cm,minimum height=1.35cm,font=\small] (beforec) at (8.7,0) {C\\Consultation\\ETA 09:35};
+  \draw[msg] (activebefore) -- (beforeb);
+  \draw[msg] (beforeb) -- (beforec);
+
+  \node[draw=MedBlue,rounded corners,fill=MedGreen,align=center,text width=2.8cm,minimum height=1.35cm,font=\small] (activeafter) at (11.8,0) {Active A\\ends 09:25};
+  \node[draw=MedBlue,rounded corners,fill=MedOrange,align=center,text width=2.8cm,minimum height=1.35cm,font=\small] (urgent) at (15.5,0) {U\\Urgence\\ETA 09:25};
+  \node[draw=MedBlue,rounded corners,fill=MedLight,align=center,text width=2.8cm,minimum height=1.35cm,font=\small] (afterb) at (19.2,0) {B\\Contrôle\\ETA 09:45};
+  \node[draw=MedBlue,rounded corners,fill=MedLight,align=center,text width=2.8cm,minimum height=1.35cm,font=\small] (afterc) at (22.9,0) {C\\Consultation\\ETA 09:55};
+  \draw[msg] (activeafter) -- (urgent);
+  \draw[msg] (urgent) -- (afterb);
+  \draw[msg] (afterb) -- (afterc);
+
+  \node[draw=MedOrange,rounded corners,fill=MedOrange,align=left,text width=22cm,font=\small] at (12, -2.0) {The active ticket contributes 20 minutes plus its 5-minute delay, so the queue cursor is 09:25. The inserted Urgence takes 20 minutes, moving B and C by 20 minutes; a contrôle takes 10 minutes and a consultation takes 20 minutes. Marking a called ticket absent removes that active work and triggers the same recalculation for the remaining waiting tickets.};
+\end{tikzpicture}}
+\end{center}
+\end{landscape}
+
+\section{Architecture decisions summary}
+
+\subsection{Modeling and queue concurrency}
+Persist tickets with a strict status field and retained history rather than deleting completed/absent tickets. Priority is derived from visit reason; daily numbering and the `(consultation\_day, status)` index support queue lookup. Booking and staff transitions use atomic services and row locks on the day/ticket. SQLite is convenient locally but does not demonstrate PostgreSQL-equivalent row locking; test against the intended PostgreSQL service before production.
+
+\subsection{Integrations and performance}
+Use the local QR library and a Django CSV import command instead of paid services. Cloudinary is media storage, not application hosting; private application attachments remain distinct from public clinic photos. Current query paths use ORM filters, queue ordering, indexes/constraints, and related-object loading where needed; there is no application response cache or separate external data API. Cloudinary provider errors are converted to API errors, but production timeouts and provider limits still need verification.
+
+\subsection{Security and deployment}
+Use JWT with explicit access/refresh lifetimes, Argon2, serializer validation, role/membership checks, and patient ownership scoping. Patient notes are private unless a patient opts in for an individual ticket; only its assigned doctor receives them. The backend has environment-based secrets, CORS, and database configuration. Render + Neon are intended targets and a static frontend option remains undecided. Current repository documentation identifies production serving/static-file prerequisites; deployment is not claimed.
+
+For the full decision record, see \texttt{docs/ADR.md}.
+
+\section{Agile reports and project tracking}
+
+The repository contains draft Sprint 1 and Sprint 2 reports. They identify work evidenced by current code but intentionally do not assign it to named students or invent dates, blockers, or retrospective statements. The team must complete those fields using its real project records. The public GitHub Projects/Trello board is not created by this dossier; the README retains a placeholder until the team creates it and supplies a verified link.
+
+\section{Final presentation and audit outline}
+
+\subsection{Suggested 10-slide structure}
+Problem and pitch; MVP roles/scope; system architecture; domain model; queue rules/state machine; booking sequence; security/privacy; patient and staff experience; tests/CI and Agile status; live demonstration and verified next steps.
+
+\subsection{Three individual code-audit exercises}
+\begin{enumerate}
+  \item Walk through \texttt{book\_ticket}, \texttt{\_waiting\_tickets}, and\\
+  \texttt{recalculate\_waiting\_estimates} in \texttt{medqueue/services.py}; explain transaction/locking, priority, durations, and the focused tests.
+  \item In a disposable branch, alter one bounded duration rule, update the corresponding focused test, run it, explain the ETA impact, and restore the requirement-compliant rule. Do not weaken tests or commit a demo-only change.
+  \item Diagnose a simulated failed booking from browser request to API validation/service and database. Explain the difference between 400 validation, 403 authorization, 404 scoping, and 409 conflict; verify a rejected booking created no ticket and do not expose credentials or patient notes.
+\end{enumerate}
+
+\section{Team confirmation checklist}
+\begin{itemize}
+  \item Replace team placeholders with names, actual sprint dates, per-member contributions, real blockers, and the team's authentic \emph{Changement de Cap et Leçons Apprises} retrospective.
+  \item Create and verify a public Kanban board with the required sprint and status columns; add its real URL to the README.
+  \item Select providers only after checking current no-card/free-tier requirements. Add live URLs only after deployment and health/API checks.
+  \item Keep this dossier consistent with the final code and migration state before submission.
+\end{itemize}
+
+\clearpage
+\appendix
+\clearpage
+\section{API route and permission summary}
+
+This is a route-family index, not a replacement for request/response schemas. The running OpenAPI schema and Swagger UI remain authoritative for field-level contracts. All routes below are served under the backend; application routes are prefixed with \texttt{/api}.
+
+\small
+\begin{longtable}{|>{\raggedright\arraybackslash}p{7.0cm}|>{\raggedright\arraybackslash}p{1.8cm}|>{\raggedright\arraybackslash}p{7.6cm}|}
+\hline
+\textbf{Route family} & \textbf{Method} & \textbf{Main access boundary / purpose} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Route family} & \textbf{Method} & \textbf{Main access boundary / purpose} \\
+\hline
+\endhead
+\texttt{/health/} & GET & Public application-status response. \\
+\hline
+\texttt{/api/schema/}, \texttt{/docs/} & GET & OpenAPI schema and Swagger UI. \\
+\hline
+\texttt{/api/auth/register/} & POST & Public patient registration; server assigns the patient role and returns JWTs. \\
+\hline
+\texttt{/api/auth/token/}, \texttt{/api/auth/token/refresh/} & POST & Credentials-to-token and refresh-token flows. \\
+\hline
+\texttt{/api/auth/me/} & GET, PATCH & Authenticated user's own account profile. \\
+\hline
+\texttt{/api/auth/me/photo/} & POST, DELETE & Authenticated user manages only their own profile image. \\
+\hline
+\texttt{/api/auth/password/} & POST & Authenticated user changes their own password. \\
+\hline
+\texttt{/api/specialties/} & GET & Public specialty catalog. \\
+\hline
+\texttt{/api/clinics/}, \texttt{/api/clinics/\{id\}/doctors/} & GET & Public discovery of active clinics and their active doctors. \\
+\hline
+\texttt{/api/consultation-days/open/} & GET & Public list of eligible open booking days. \\
+\hline
+\texttt{/api/clinics/applications/} & GET, POST & Doctors submit/list their applications; platform administrators can review the application list. \\
+\hline
+\texttt{/api/clinics/applications/\{id\}/review/} & POST & Platform-administrator-only approve/reject decision. \\
+\hline
+\shortstack[l]{\texttt{/api/clinics/applications/\{id\}/}\\\texttt{attachment/}} & GET & Platform-administrator-only temporary private attachment access. \\
+\hline
+\texttt{/api/clinics/mine/}, \texttt{/api/clinic-membership-requests/mine/} & GET & Authenticated staff user's active memberships and submitted requests. \\
+\hline
+\texttt{/api/clinics/\{id\}/membership-requests/} & GET, POST & Clinic-scoped staff review list and eligible staff membership request creation. \\
+\hline
+\shortstack[l]{\texttt{/api/clinic-membership-requests/}\\\texttt{\{id\}/review/}} & POST & Active staff in the request's clinic decide the request. \\
+\hline
+\texttt{/api/consultation-days/} & GET, POST & Authenticated clinic staff list/create only within authorized clinic scope. \\
+\hline
+\texttt{/api/consultation-days/\{id\}/queue/} & GET & Authorized clinic staff read that consultation day's queue. \\
+\hline
+\shortstack[l]{\texttt{/api/tickets/} (GET, POST)\\\texttt{/api/tickets/\{id\}/} (GET)} & GET, POST & Patient booking and ticket history/detail; results are ownership-scoped. \\
+\hline
+\texttt{/api/tickets/\{id\}/medical-sharing/} & PATCH & Patient owner updates consent only for their non-terminal ticket. \\
+\hline
+\shortstack[l]{\texttt{/api/tickets/\{id\}/\{action\}/}\\\texttt{action = call, start,}\\\texttt{complete, absent, delay}} & POST & Authorized clinic staff actions; invalid transitions return a conflict response. Delay accepts a validated duration. \\
+\hline
+\texttt{/api/clinics/\{id\}/profile-photo/} & POST, DELETE & Active clinic staff manage that clinic's public profile image. \\
+\hline
+\texttt{/api/clinics/\{id\}/photos/} & GET, POST & Public gallery read; active clinic staff add photos. \\
+\hline
+\texttt{/api/clinics/\{id\}/photos/\{photo\_id\}/} & DELETE & Active clinic staff remove a photo from their clinic. \\
+\hline
+\end{longtable}
+\normalsize
+
+\clearpage
+\section{Environment-variable reference}
+
+Backend secrets belong in the repository-root \texttt{.env} for local use or the hosting provider's secret configuration. Frontend \texttt{VITE\_} values are public build-time configuration and must never contain a secret.
+
+\small
+\begin{longtable}{|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}p{2.1cm}|>{\raggedright\arraybackslash}p{10.3cm}|}
+\hline
+\textbf{Variable} & \textbf{Required?} & \textbf{Purpose and handling} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Variable} & \textbf{Required?} & \textbf{Purpose and handling} \\
+\hline
+\endhead
+\texttt{DJANGO\_SECRET\_KEY} & Yes & Django signing secret; generate a strong random value, keep it out of source control, and never use the example placeholder for a deployed service. \\
+\hline
+\texttt{DJANGO\_DEBUG} & No & Debug mode; example file uses true for local development. Use false in a deployed environment. \\
+\hline
+\texttt{DJANGO\_ALLOWED\_HOSTS} & No & Comma-separated backend host names; defaults to localhost addresses. Set the actual API host before deployment. \\
+\hline
+\texttt{CORS\_ALLOWED\_ORIGINS} & No & Comma-separated exact browser origins allowed to call the API; local Vite origins are listed in the example. \\
+\hline
+\texttt{DATABASE\_URL} & No & PostgreSQL connection URL. If unset, local development uses the repository's SQLite database. \\
+\hline
+\path{MEDQUEUE_DEMO_PASSWORD} & Seed only & Local password assigned to seeded demo accounts; do not put demo credentials in a public deployment. \\
+\hline
+\texttt{CLOUDINARY\_CLOUD\_NAME} & Media only & Cloudinary account cloud name for image and attachment operations. \\
+\hline
+\texttt{CLOUDINARY\_API\_KEY} & Media only & Cloudinary API key; backend only. \\
+\hline
+\texttt{CLOUDINARY\_API\_SECRET} & Media only & Cloudinary secret; backend secret and never a \texttt{VITE\_} variable. \\
+\hline
+\texttt{VITE\_API\_BASE\_URL} & No & Public frontend API base URL; defaults to \texttt{http://127.0.0.1:8000/api}. \\
+\hline
+\end{longtable}
+\normalsize
+
+Cloudinary stores media only: private clinic-application attachments are separate from public clinic photos and user profile images. Cloudinary is not the application host. Consult the example environment files and deployment guide before configuring a public environment.
+
+\clearpage
+\section{Local verification command sheet}
+
+Run the following from the repository root in PowerShell. These commands exercise local development and quality checks; Playwright creates its own isolated test database and servers.
+
+\begin{verbatim}
+uv sync --locked
+uv run python manage.py migrate
+uv run python manage.py check
+uv run python manage.py seed_demo
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+npm ci --prefix frontend
+npm run --prefix frontend format:check
+npm run --prefix frontend build
+npm exec --prefix frontend -- playwright install chromium
+npm run --prefix frontend test:e2e
+\end{verbatim}
+
+The E2E test does not require Cloudinary credentials or demo data. The CI workflow uses the committed \texttt{uv.lock} and \texttt{frontend/package-lock.json}, then runs backend tests/Ruff, frontend formatting/build, and the Playwright browser test in separate jobs.
+
+\clearpage
+\section{Glossary and field guide}
+
+\small
+\begin{longtable}{|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}p{9.4cm}|}
+\hline
+\textbf{Term} & \textbf{Persisted representation} & \textbf{Meaning in the application} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Term} & \textbf{Persisted representation} & \textbf{Meaning in the application} \\
+\hline
+\endhead
+Patient / staff role & \texttt{User.role} & Server-assigned role: patient, secretary, or doctor. Clinic membership adds the clinic-specific authorization scope for staff. \\
+\hline
+Specialty & \texttt{Specialty.name}, \path{average_duration_minutes} & Imported catalog metadata. The average is not the duration source for queue ETA calculations. \\
+\hline
+Clinic application & \path{ClinicApplication.status} & Doctor's proposed clinic and written request awaiting a platform-admin decision; its attachment identifier is private. \\
+\hline
+Membership request & \shortstack[l]{\texttt{ClinicMembership}\\\texttt{Request.status}} & Request to join an approved clinic. Acceptance creates or activates a clinic membership; a doctor's request carries a specialty. \\
+\hline
+Clinic membership & \shortstack[l]{\texttt{ClinicMembership.}\\\texttt{is\_active}} & Active relationship between one staff user and one clinic, optionally carrying a doctor specialty. It gates clinic staff operations. \\
+\hline
+Consultation day & \texttt{ConsultationDay.date}, \texttt{is\_open} & Clinic/doctor's bookable service day; patient booking requires an eligible open day. \\
+\hline
+Ticket public reference & \path{Ticket.public_reference} & UUID used by the local QR image; it is not a substitute for patient authentication or authorization. \\
+\hline
+Visit reason / slot & \texttt{Ticket.visit\_reason} & \texttt{CONTROLE}=10 minutes; \texttt{CONSULTATION}=20 minutes; \texttt{URGENCE}=urgent priority and 20 minutes in this project. \\
+\hline
+Ticket state & \texttt{Ticket.status} & Lifecycle state: waiting, called, in consultation, complete, or absent. Complete and absent are terminal. \\
+\hline
+Delay and ETA & \path{delay_minutes}, \path{estimated_start_at} & Staff delay contributes to subsequent waiting estimates; ETA is recalculated when queue order or active work changes. \\
+\hline
+Medical-sharing consent & \path{Ticket.share_medical_conditions} & Patient's opt-in for one ticket; profile notes remain private unless consent and assigned-doctor checks both succeed. \\
+\hline
+Cloudinary public ID & Media reference fields & Backend storage identifier; not itself an authorization credential. Private application attachments are served only through the reviewer-only access path. \\
+\hline
+\end{longtable}
+\normalsize
+
+\end{document}

@@ -1,8 +1,29 @@
 # DZ-MedQueue
 
+[![CI](https://github.com/OWNER/REPOSITORY/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPOSITORY/actions/workflows/ci.yml)
+
 DZ-MedQueue helps patients find a clinic and doctor, reserve a consultation ticket, and follow their estimated place in the queue. Clinic staff manage consultation days, ticket progress, and their clinic’s public profile image and photo gallery through role-protected screens.
 
 The project is a small monorepo: Django REST Framework provides the API and queue services, and React/Vite provides the web client. Local development uses SQLite by default; PostgreSQL and Cloudinary are optional integrations configured through environment variables.
+
+## Project information
+
+- **Team members:** Member 1 — [name]; Member 2 — [name]; Member 3 — [name].
+- **Frontend URL:** Not deployed yet — [add the URL after deployment].
+- **Backend API URL:** Not deployed yet — [add the URL after deployment].
+- **Swagger UI:** Not deployed yet — available at `/docs/` when the backend is deployed; locally, see the URL in [Run the application](#run-the-application).
+- **Public Kanban board:** [add the GitHub Projects or Trello URL].
+- **CI badge:** Replace `OWNER/REPOSITORY` in the badge above with the public GitHub owner and repository.
+
+Demo account usernames after running `seed_demo`:
+
+| Role | Username | Password |
+| --- | --- | --- |
+| Patient | `demo.patient` | Set locally with `MEDQUEUE_DEMO_PASSWORD`; do not commit or publish it. |
+| Secretary | `demo.secretary` | Set locally with `MEDQUEUE_DEMO_PASSWORD`; do not commit or publish it. |
+| Doctor | `demo.doctor` | Set locally with `MEDQUEUE_DEMO_PASSWORD`; do not commit or publish it. |
+
+For implementation and workflow details, see the [project guide](docs/PROJECT_GUIDE.md), [deployment guide](docs/DEPLOYMENT.md), [architecture decisions](docs/ADR.md), [Sprint 1 report](docs/SPRINT_1.md), [Sprint 2 report](docs/SPRINT_2.md), and [defense preparation](docs/DEFENSE_PREP.md). The printable [technical dossier](docs/DZ-MedQueue_Course_Dossier.pdf) and its [editable LaTeX source](docs/DZ-MedQueue_Course_Dossier.tex) include the technology/library inventory, six core UML diagrams, five additional functional workflow diagrams, API/configuration/test appendices, and a glossary. Deployment has not yet been performed; the guide describes the intended setup, not live services.
 
 ## Requirements
 
