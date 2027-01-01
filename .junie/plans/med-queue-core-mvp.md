@@ -297,7 +297,7 @@ The Django backend has a production-oriented runtime and configuration baseline 
 - Make production security settings environment-driven, preserve local development defaults, and validate them with Django deployment checks and the existing test suite.
 - Document any OneCloud-specific runtime, port, health-check, database, or ingress details that remain unverified instead of assuming them.
 
-### * Step 26: Add a generic backend container recipe
+### ✓ Step 26: Add a generic backend container recipe
 The repository includes a reproducible Docker build recipe for the Django API without claiming a completed OneCloud deployment or adding orchestration.
 - Add a root `Dockerfile` that installs locked production dependencies, collects static assets, and runs Gunicorn as a non-root user.
 - Add a root `.dockerignore` that excludes local secrets, databases, caches, frontend build artifacts, and unrelated documentation from the backend build context.
