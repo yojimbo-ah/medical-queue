@@ -572,12 +572,16 @@ class PatientTicketListCreateView(ListCreateAPIView):
     permission_classes = (IsPatient,)
 
     def get_queryset(self):
-        queryset = Ticket.objects.filter(patient=self.request.user).select_related(
-            'consultation_day',
-            'consultation_day__clinic',
-            'consultation_day__doctor',
-            'specialty',
-        ).order_by('-consultation_day__date', '-created_at', '-pk')
+        queryset = (
+            Ticket.objects.filter(patient=self.request.user)
+            .select_related(
+                'consultation_day',
+                'consultation_day__clinic',
+                'consultation_day__doctor',
+                'specialty',
+            )
+            .order_by('-consultation_day__date', '-created_at', '-pk')
+        )
         filters = PatientTicketFilterSerializer(data=self.request.query_params)
         filters.is_valid(raise_exception=True)
         values = filters.validated_data

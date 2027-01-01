@@ -27,7 +27,7 @@ For implementation and workflow details, see the [project guide](docs/PROJECT_GU
 
 ## Requirements
 
-- Python 3.9 or newer
+- Python 3.10 or newer
 - [`uv`](https://docs.astral.sh/uv/)
 - Node.js 20 or newer, with npm
 - Git (to clone the repository)
@@ -104,6 +104,12 @@ Backend variables belong in the repository-root `.env` file. Frontend configurat
 | `DJANGO_DEBUG` | No | Enables Django debug mode; the example sets it to `true` for local use. |
 | `DJANGO_ALLOWED_HOSTS` | No | Comma-separated allowed host names; defaults to `localhost,127.0.0.1`. |
 | `CORS_ALLOWED_ORIGINS` | No | Comma-separated browser origins allowed to call the API; local Vite origins are included by default. |
+| `CSRF_TRUSTED_ORIGINS` | Production/browser admin use | Exact trusted HTTPS origins for Django CSRF-protected browser requests. |
+| `DJANGO_SECURE_SSL_REDIRECT` | Production | Set to `true` after the host's HTTPS ingress is configured. |
+| `DJANGO_SECURE_HSTS_SECONDS` | Production after HTTPS verification | HSTS lifetime in seconds; enable only when HTTPS is stable (for example, `31536000`). |
+| `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | Optional after review | Enable only if every subdomain is served exclusively over HTTPS. |
+| `DJANGO_SECURE_HSTS_PRELOAD` | Optional after review | Enable only if intentionally requesting browser HSTS preload and all requirements are met. |
+| `DJANGO_TRUST_X_FORWARDED_PROTO` | Only behind a trusted TLS proxy | Set to `true` only when the ingress overwrites `X-Forwarded-Proto` before forwarding requests. |
 | `DATABASE_URL` | No | PostgreSQL connection URL; leave unset to use local SQLite. |
 | `MEDQUEUE_DEMO_PASSWORD` | Only for demo seeding | Password assigned to the three demo users by `seed_demo`. |
 | `CLOUDINARY_CLOUD_NAME` | Only for media uploads | Cloudinary cloud name for profile photos and clinic application attachments. |
@@ -112,6 +118,8 @@ Backend variables belong in the repository-root `.env` file. Frontend configurat
 | `VITE_API_BASE_URL` | No | Frontend API base URL; defaults to `http://127.0.0.1:8000/api`. |
 
 Cloudinary stores uploaded media only, including patient profile photos, approved clinic profile/gallery images, and private clinic-application attachments; it does not host the Django API or React application. Leave the Cloudinary variables blank when developing features that do not upload media.
+
+For deployment preparation and provider-specific items that still need confirmation, see the [OneCloud deployment guide](docs/DEPLOYMENT.md). No live service has been provisioned; confirm service pricing and the project's no-card requirement before creating hosted resources.
 
 ## Tests and quality checks
 

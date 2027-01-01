@@ -26,7 +26,7 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 - A root README with the required environment variables and practical local setup, run, test, and formatting instructions.
 
 ### Deferred
-- Production deployment itself and creating/publishing the public Kanban board remain deferred until the team has selected providers and supplied project access/details.
+- Live production deployment and creating/publishing the public Kanban board remain deferred until the team confirms provider access/details; OneCloud is the selected deployment target for preparation, but service selection, pricing, and no-card eligibility remain unverified.
 - Course documentation must stay code-aligned; deployment, team, contribution, sprint-history, and public-board details remain placeholders until verified.
 
 ### Acceptance Criteria
@@ -47,20 +47,20 @@ Build the first usable DZ-MedQueue release for patients and clinic staff, keepin
 ### Documentation Follow-up Scope
 - Keep the root README as the contributor and project entry point, adding only course-required details that are currently missing and placeholders for information the team has not supplied.
 - Add `docs/PROJECT_GUIDE.md` to explain the implemented architecture, main role-based workflows, queue business rules, privacy boundaries, and links to the API reference.
-- Add `docs/DEPLOYMENT.md` with a free-tier deployment procedure and environment-variable checklist, clearly distinguishing the intended setup from what has actually been deployed.
+- Add `docs/DEPLOYMENT.md` with a deployment procedure for the user-selected OneCloud target and an environment-variable checklist, clearly distinguishing the intended setup from what has actually been deployed and flagging cost/no-card eligibility for confirmation.
 - Add the six course-required UML diagrams, an ADR, sprint-report templates, and defense preparation notes, all grounded in current code and with unknown team-provided details marked as pending.
 - Deliver a readable PDF dossier together with editable LaTeX source; do not claim a live deployment or create/publish an external Kanban board without the team's details and access.
 
 # Technical Design
 
 ### Current Implementation
-The repository is a Django 4.2 + Django REST Framework backend and React/Vite frontend. Core domain models and queue workflows live in `medqueue/models.py` and `medqueue/services.py`; API routes and validation are in `medqueue/views.py`, `medqueue/serializers.py`, and `medqueue/urls.py`. `gl_project/settings.py` configures JWT, Argon2, CORS, environment-based settings, local SQLite by default, optional PostgreSQL through `DATABASE_URL`, and Cloudinary credentials. Swagger UI is exposed at `/docs/` and the OpenAPI schema at `/api/schema/`; `.github/workflows/ci.yml` runs automated checks. The root `README.md` already documents local setup, environment variables, test commands, and CI, but there is no `docs/` directory and no production deployment is currently documented as completed.
+The repository is a Django 5.2 LTS + Django REST Framework backend and React/Vite frontend. Core domain models and queue workflows live in `medqueue/models.py` and `medqueue/services.py`; API routes and validation are in `medqueue/views.py`, `medqueue/serializers.py`, and `medqueue/urls.py`. `gl_project/settings.py` configures JWT, Argon2, CORS, environment-based settings, local SQLite by default, optional PostgreSQL through `DATABASE_URL`, Cloudinary credentials, Gunicorn, WhiteNoise, and production security toggles. Swagger UI is exposed at `/docs/` and the OpenAPI schema at `/api/schema/`; `.github/workflows/ci.yml` runs automated checks. The root `README.md` documents local setup, environment variables, test commands, and CI; no production deployment is currently completed.
 
 ### Key Decisions
 - Use Django REST Framework for a thin REST API and React/Vite for the separate client, as selected; keep state in React Context API and style with Tailwind CSS rather than adding a state library or component framework.
 - Put queue sequencing, transition validation, and ETA calculations in `medqueue/services.py`, not DRF views. Use Django ORM transactions and PostgreSQL locking for queue-changing operations.
 - Use JWT authentication with explicit token lifetimes, a custom Django user role (`PATIENT`, `SECRETARY`, `DOCTOR`), and Argon2 password hashing. Keep API CORS restricted to local development and the eventual frontend origin.
-- Use Neon PostgreSQL as the free hosted database target; keep connection details and secrets in environment variables. Free app hosting is deferred. Use short-interval REST polling for the staff dashboard instead of adding a WebSocket subsystem.
+- OneCloud is the user-selected deployment target. Its public FAQ lists VMs, containers, and managed PostgreSQL, but the exact service, prices, account access, and no-card eligibility are unverified; keep credentials in environment variables and do not claim a live deployment. Use short-interval REST polling for the staff dashboard instead of adding a WebSocket subsystem.
 - Use a local QR-generation library and a Django management command for CSV import; neither requires a paid external service.
 - Model clinic applications separately from approved clinics, and clinic membership requests separately from active clinic membership; use Django admin/superuser authorization for clinic-opening decisions and clinic-scoped active staff for membership decisions.
 - Use Cloudinary only for doctor-submitted application attachments, with credentials in environment variables and private/signed access for reviewers; do not treat it as the frontend or backend host.
@@ -69,8 +69,8 @@ The repository is a Django 4.2 + Django REST Framework backend and React/Vite fr
 
 ### Documentation Approach
 - Treat the running code, settings, migrations, tests, and generated OpenAPI schema as the source of truth; explain behavior without duplicating every endpoint contract already available through Swagger at `/docs/`.
-- Keep `README.md` as the short entry point; put domain/architecture guidance in `docs/PROJECT_GUIDE.md` and free-tier deployment instructions in `docs/DEPLOYMENT.md`.
-- Use explicit placeholders for team names, live URLs, and the Kanban URL until supplied; describe the frontend hosting provider as undecided and do not imply Render, Neon, or Cloudinary deployments are already active.
+- Keep `README.md` as the short entry point; put domain/architecture guidance in `docs/PROJECT_GUIDE.md` and deployment instructions in `docs/DEPLOYMENT.md`.
+- Use explicit placeholders for team names, live URLs, and the Kanban URL until supplied; describe the frontend host and OneCloud service details as pending, and do not imply any deployment is already active.
 - Keep the diagrams and course artifacts code-aligned; identify diagrams that show intended deployment rather than current deployed infrastructure.
 
 ### Data Models / API Contracts
@@ -101,7 +101,7 @@ Staff --> ReactVite
 ReactVite --> DjangoREST
 DjangoREST --> QueueServices
 QueueServices --> DjangoORM
-DjangoORM --> NeonPostgreSQL
+DjangoORM --> PersistentPostgreSQL
 QueueServices --> QRGeneration
 CSV --> SpecialtyImport
 SpecialtyImport --> DjangoORM
@@ -262,9 +262,9 @@ The README remains the concise entry point and covers the project facts needed t
 - Explain role/ownership protections, optional per-ticket medical-condition sharing, and the separation between public clinic imagery and private application attachments.
 - Link to the root setup guide and relevant source locations; keep the UML diagrams in the separate course dossier.
 
-### ✓ Step 21: Write an honest free-tier deployment guide
-`docs/DEPLOYMENT.md` provides a reproducible deployment checklist while accurately identifying what remains undecided or undeployed.
-- Document the intended free-tier backend/database/media arrangement and the professor-approved frontend hosting options, noting that the frontend provider and live URLs must be filled in after the team selects and deploys them.
+### ✓ Step 21: Write an honest deployment guide
+`docs/DEPLOYMENT.md` provides a reproducible deployment checklist while accurately identifying what remains undecided or undeployed, including OneCloud service details and costs.
+- Document OneCloud as the selected deployment target for preparation, the unconfirmed container/VM and managed-PostgreSQL products, Cloudinary media, and the still-undecided frontend host; note that OneCloud pricing and no-card eligibility must be confirmed.
 - List required and optional backend/frontend environment variables, production-safe secret/CORS/allowed-host settings, database migration steps, Cloudinary media configuration, and post-deploy health/API-doc checks.
 - Explicitly warn against relying on ephemeral app storage for uploads and distinguish the intended deployment target from the current local SQLite development setup.
 - Cross-check every variable against `.env.example` and every endpoint/command against settings, URL configuration, and the README.
@@ -289,3 +289,17 @@ The course dossier has consistent page furniture and paper size, more readable d
 - Add a running header/footer identifying DZ-MedQueue and the dossier, and ensure the title page and all content use the same paper size.
 - Start each appendix on a new page and add further useful functionality diagrams where they improve explanation without duplicating existing diagrams.
 - Rebuild and inspect the PDF, verify uniform page dimensions and appendix starts, and check the editable source and generated PDF together.
+
+### ✓ Step 25: Prepare the backend for OneCloud deployment
+The Django backend has a production-oriented runtime and configuration baseline that can be adapted after OneCloud's application and database contract is confirmed.
+- Confirm the repository's current Django, static-file, and runtime-server configuration before selecting deployment changes.
+- Add a production application server and static-file handling without using Django's development server or ephemeral local storage for persistent data.
+- Make production security settings environment-driven, preserve local development defaults, and validate them with Django deployment checks and the existing test suite.
+- Document any OneCloud-specific runtime, port, health-check, database, or ingress details that remain unverified instead of assuming them.
+
+### * Step 26: Add a generic backend container recipe
+The repository includes a reproducible Docker build recipe for the Django API without claiming a completed OneCloud deployment or adding orchestration.
+- Add a root `Dockerfile` that installs locked production dependencies, collects static assets, and runs Gunicorn as a non-root user.
+- Add a root `.dockerignore` that excludes local secrets, databases, caches, frontend build artifacts, and unrelated documentation from the backend build context.
+- Update deployment instructions to explain image build/run expectations and keep database migrations as a separate one-off release operation.
+- Validate the backend checks and Docker build where the local container engine is available; push the requested deployment branch.
